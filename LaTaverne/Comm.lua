@@ -287,6 +287,7 @@ end
 -- via: "ally" for my guild's messages read from the alliance channel (OnAllyMessage), nil
 -- otherwise; handlers get it last (the relay report says which channel a holder is heard on).
 local function Dispatch(scope, msgType, sender, payload, protocol, size, via)
+    if ns.demo then return end -- demo mode (Demo.lua): the window shows made-up data, real messages wait for the reload
     local list = handlers[scope] and handlers[scope][msgType]
     local isSelf = ns.IsMe(sender)
     -- (Log off: Trace only counts the unusual ones.)
@@ -992,6 +993,7 @@ end
 -- onSent: called once the game really sent it (SendGuildText).
 function Comm:Send(msgType, payload, priority, noQueue, onSent)
     if ns.reloadPending then return false end -- test mode switched, the reload comes next
+    if ns.demo then return false end -- demo mode: nothing goes out
     payload = payload or {}
     payload.ver = ns.version
     local text = AceSerializer:Serialize(PROTOCOL, msgType, payload)
@@ -1235,6 +1237,7 @@ function Comm:SendAlly(msgType, payload, priority, noQueue, prefix, retry)
     -- Watching with a borrowed setup: never a word on the alliance channel (nor queued for later).
     -- (In the alliance now, before the borrowed setup is dropped: mine counts.)
     if ns.Alliance:IsBorrowing() and not ns.Alliance:IsActive() then return false end
+    if ns.demo then return false end
     payload = payload or {}
     payload.g = ns.Guild:GetName()
     payload.ver = ns.version

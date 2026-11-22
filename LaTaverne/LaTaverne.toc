@@ -36,6 +36,7 @@ Invites.lua
 Players.lua
 Recruit.lua
 Lynx.lua
+Demo.lua
 
 UI.lua
 RelayPage.lua
