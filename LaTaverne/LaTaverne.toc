@@ -33,11 +33,13 @@ Relay.lua
 
 Invites.lua
 Players.lua
+Recruit.lua
 Lynx.lua
 
 UI.lua
 RelayPage.lua
 ProfessionsPage.lua
+RecruitPage.lua
 Gamepad.lua
 Minimap.lua
 InviteCard.lua

@@ -19,6 +19,7 @@
 - **Shared guild chat:** your guild chat and the allied guilds' are one, with real item and spell links. Members without La Taverne are included too, through the guild relay.
 - **Alliance:** who is online with La Taverne in each guild, and what each guild has going on.
 - **Professions:** find who in your guild or the allied guilds can make a recipe, and whisper them.
+- **Recruiting:** say you'd like to join another guild of the alliance, and be told when one of its recruiters is available.
 - **World map:** your guildmates and allies as dots on the map, moving as they go.
 - **Auto-invite:** members who type `+1` (or your own keywords) in guild chat get a party invite.
 
@@ -28,7 +29,7 @@ Everything works inside your own guild right away. Linking allied guilds is done
 
 1. Install La Taverne and log in. Everyone who wants to use it needs the addon.
 2. Open it with the minimap button (right-click for a quick menu), the game's add-on menu, `/taverne`, or a key binding (Options > Key Bindings > AddOns).
-3. The tabs on the side: **Groups**, **Availability**, **Alliance**, **Professions**, **Auto-invite**, then **Setup** (only for players who can edit the Guild Info) and **Options**. A green dot on a tab means something of yours is running there.
+3. The tabs on the side: **Groups**, **Availability**, **Alliance**, **Professions**, **Recruiting** (with a Guild Alliance), **Auto-invite**, then **Setup** (only for players who can edit the Guild Info) and **Options**. A green dot on a tab means something of yours is running there.
 
 ### Groups
 
@@ -80,6 +81,15 @@ The guilds talk over a hidden channel. If the game drops it (a chat server hiccu
 - **Search:** every La Taverne in your guild and the allied guilds whose character, or one of its alts, knows the recipe answers within a few seconds, with the cooldown if it has one, and their zone when they share it on the map (or the guild roster shows it). Nothing is written in chat.
 - **Whisper** opens the chat box on them with the item ready, not sent.
 - Your own recipes are shared the same way. Tick **Available to help** to say you're happy to craft for others: you come first in their list. Untick **Share my recipes** to stop answering.
+
+### Recruiting
+
+For moving a character, often an alt, from one guild of the alliance to another. The tab only shows when your guild is part of a Guild Alliance.
+
+- **Available to recruit:** members who may invite to their guild tick it, until they log out (a `/reload` keeps it). When they log in, La Taverne asks whether they're available: **Yes**, **No**, or **Don't ask again** (until they tick it themselves). In a dungeon they stay available, marked "in a dungeon".
+- **Looking to join a guild:** pick the allied guild, add a note if you like, and choose whether it lasts until you turn it off or for this session only. Only that guild's recruiters see it, and it ends by itself once you're in that guild.
+- A popup tells you when one of that guild's recruiters becomes available, and again when they come out of a dungeon. Recruiters get a popup for each new candidate, and a list with **Whisper** and **Invite to guild**. A player still in another guild has to leave it first: the game refuses the invitation otherwise.
+- Popups never show during a fight (nor in dungeons with **Quiet in dungeons, raids and combat**); a recruiter's wait until they're out of the dungeon. Nothing is written in chat.
 
 ### World map
 
@@ -155,6 +165,7 @@ The code is under the MIT license. The names "La Taverne" and "Nation du Québec
 - **Chat de guilde partagé :** votre chat de guilde et celui des guildes alliées n'en font qu'un, avec de vrais liens d'objets et de sorts. Les membres sans La Taverne en font partie aussi, grâce au relais de guilde.
 - **Alliance :** qui est en ligne avec La Taverne dans chaque guilde, et ce qui se passe dans chacune.
 - **Métiers :** trouvez qui, dans votre guilde ou les guildes alliées, peut fabriquer une recette, et chuchotez-lui.
+- **Recrutement :** indiquez que vous aimeriez rejoindre une autre guilde de l'alliance, et soyez prévenu quand un de ses recruteurs est disponible.
 - **Carte du monde :** les membres de votre guilde et les alliés en points sur la carte, qui bougent avec eux.
 - **Invitation automatique :** les membres qui tapent `+1` (ou vos propres mots-clés) dans le chat de guilde reçoivent une invitation de groupe.
 
@@ -164,7 +175,7 @@ Tout marche tout de suite dans votre guilde. Le lien avec les guildes alliées s
 
 1. Installez La Taverne et connectez-vous. Chaque joueur qui veut l'utiliser a besoin de l'addon.
 2. Ouvrez-la avec le bouton de la minicarte (clic droit pour un menu rapide), le menu des addons du jeu, `/taverne`, ou un raccourci clavier (Options > Raccourcis > AddOns).
-3. Les onglets sur le côté : **Groupes**, **Disponibilités**, **Alliance**, **Métiers**, **Invitation automatique**, puis **Configuration** (seulement pour qui peut modifier les infos de guilde) et **Options**. Un point vert sur un onglet veut dire que quelque chose à vous y est en cours.
+3. Les onglets sur le côté : **Groupes**, **Disponibilités**, **Alliance**, **Métiers**, **Recrutement** (avec une Alliance de guildes), **Invitation automatique**, puis **Configuration** (seulement pour qui peut modifier les infos de guilde) et **Options**. Un point vert sur un onglet veut dire que quelque chose à vous y est en cours.
 
 ### Groupes
 
@@ -216,6 +227,15 @@ Les guildes communiquent par un canal caché. Si le jeu le coupe (un hoquet du s
 - **Rechercher :** chaque La Taverne de votre guilde et des guildes alliées dont le personnage, ou un de ses alts, connaît la recette répond en quelques secondes, avec le temps de recharge s'il y en a un, et sa zone s'il la partage sur la carte (ou si la liste de guilde l'indique). Rien n'est écrit dans le chat.
 - **Chuchoter** ouvre la boîte de discussion sur lui avec l'objet prêt, sans l'envoyer.
 - Vos propres recettes sont partagées de la même façon. Cochez **Disponible pour aider** pour dire que vous fabriquez volontiers pour les autres : vous passez en premier dans leur liste. Décochez **Partager mes recettes** pour ne plus répondre.
+
+### Recrutement
+
+Pour passer un personnage, souvent un alt, d'une guilde de l'alliance à une autre. L'onglet n'apparaît que si votre guilde fait partie d'une Alliance de guildes.
+
+- **Disponible pour recruter :** les membres qui peuvent inviter dans leur guilde le cochent, jusqu'à leur déconnexion (un `/reload` le garde). À la connexion, La Taverne leur demande s'ils sont disponibles : **Oui**, **Non**, ou **Ne plus demander** (jusqu'à ce qu'ils le cochent eux-mêmes). En donjon, ils restent disponibles, marqués « en donjon ».
+- **Rejoindre une guilde :** choisissez la guilde alliée, ajoutez une note si vous voulez, et choisissez si ça dure jusqu'à ce que vous l'arrêtiez ou pour cette session seulement. Seuls les recruteurs de cette guilde le voient, et ça s'arrête tout seul une fois dans cette guilde.
+- Une fenêtre vous prévient quand un recruteur de cette guilde devient disponible, et de nouveau quand il sort d'un donjon. Les recruteurs ont une fenêtre pour chaque nouveau candidat, et une liste avec **Chuchoter** et **Inviter dans la guilde**. Un joueur encore dans une autre guilde doit d'abord la quitter : sinon le jeu refuse l'invitation.
+- Ces fenêtres n'apparaissent jamais en combat (ni en donjon avec **Silencieux en donjon, en raid et en combat**) ; celles d'un recruteur attendent sa sortie du donjon. Rien n'est écrit dans le chat.
 
 ### Carte du monde
 
