@@ -213,7 +213,7 @@ Les guildes communiquent par un canal caché. Si le jeu le coupe (un hoquet du s
 ### Métiers
 
 - Tapez le nom d'une recette, ou faites Maj-clic sur un objet dans la case, et choisissez la recette.
-- **Demander à l'alliance :** chaque La Taverne de votre guilde et des guildes alliées dont le personnage, ou un de ses alts, connaît la recette répond en quelques secondes, avec le temps de recharge s'il y en a un. Rien n'est écrit dans le chat.
+- **Rechercher :** chaque La Taverne de votre guilde et des guildes alliées dont le personnage, ou un de ses alts, connaît la recette répond en quelques secondes, avec le temps de recharge s'il y en a un, et sa zone s'il la partage sur la carte (ou si la liste de guilde l'indique). Rien n'est écrit dans le chat.
 - **Chuchoter** ouvre la boîte de discussion sur lui avec l'objet prêt, sans l'envoyer.
 - Vos propres recettes sont partagées de la même façon. Cochez **Disponible pour aider** pour dire que vous fabriquez volontiers pour les autres : vous passez en premier dans leur liste. Décochez **Partager mes recettes** pour ne plus répondre.
 
