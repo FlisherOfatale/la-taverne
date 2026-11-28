@@ -77,15 +77,6 @@ end
 
 -- Fill ------------------------------------------------------------------------------------------
 
--- The allied guilds I could join (not mine).
-local function OtherGuilds()
-    local out = {}
-    for _, g in ipairs(ns.Alliance:GetGuilds()) do
-        if not g.mine and not ns.Guild:IsMyGuild(g.name) then out[#out + 1] = g end
-    end
-    return out
-end
-
 local function Fill()
     if not panel or not panel:IsShown() then return end
     local K, R, p = Kit(), ns.Recruit, panel
@@ -110,11 +101,9 @@ local function Fill()
 
     -- Right: looking to join.
     local j = R:GetJoin()
-    local guilds = OtherGuilds()
     if j then draftTo = j.to end
     if draftTo and not ns.Alliance:IsAllied(draftTo) then draftTo = nil end
-    if not draftTo and #guilds == 1 then draftTo = guilds[1].name end
-    if p.pick.GenerateMenu then p.pick:GenerateMenu() end
+    p.pick:GenerateMenu()
     if j and not p.note:HasFocus() then p.note:SetText(j.note or "") end
     if j then p.keep:SetChecked(j.keep == true) end
     p.start:SetText(j and L["Stop"] or L["Start"])
@@ -169,17 +158,26 @@ function ns.BuildRecruitPanel()
 
     local joinTitle = K.NewLabel(right, L["Looking to join a guild"], "GameFontNormal")
     joinTitle:SetPoint("TOPLEFT", 4, -4)
-    p.pick = K.NewChoice(right, 200, function()
-        local out = {}
-        for _, g in ipairs(OtherGuilds()) do out[#out + 1] = { text = g.name, value = g.name } end
-        return out
-    end, function() return draftTo end, function(v)
-        draftTo = v
-        -- Changed while on: the new guild at once.
-        local j = ns.Recruit:GetJoin()
-        if j and j.to ~= v then ns.Recruit:SetJoin(v, panel.note:GetText(), panel.keep:GetChecked()) end
-        Fill()
-    end, { L["The guild you'd like to join"], L["Only its recruiters see your request."] })
+    -- Every guild of the alliance; mine greyed (nobody applies to their own guild).
+    p.pick = ns.NewDropdown(right)
+    p.pick:SetWidth(200)
+    p.pick:SetupMenu(function(_, root)
+        for _, g in ipairs(ns.Alliance:GetGuilds()) do
+            local mine = ns.Guild:IsMyGuild(g.name)
+            local item = root:CreateRadio(g.name .. (mine and (" " .. L["(your guild)"]) or ""),
+                function() return draftTo == g.name end,
+                function()
+                    draftTo = g.name
+                    -- Changed while on: the new guild at once.
+                    local j = ns.Recruit:GetJoin()
+                    if j and j.to ~= g.name then ns.Recruit:SetJoin(g.name, panel.note:GetText(), panel.keep:GetChecked()) end
+                    Fill()
+                end)
+            if mine then item:SetEnabled(false) end
+        end
+    end)
+    p.pick:SetDefaultText(L["Pick a guild"])
+    K.WithTooltip(p.pick, { L["The guild you'd like to join"], L["Only its recruiters see your request."] })
     p.pick:SetPoint("TOPLEFT", 4, -24)
 
     p.note = K.NewInput(right, 220, NOTE_MAX)

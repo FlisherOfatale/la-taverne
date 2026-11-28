@@ -1292,6 +1292,7 @@ if GetLocale() == "frFR" then
     L["Looking to join a guild"] = "Rejoindre une guilde"
     L["Looking to join %s"] = "Aimerait rejoindre %s"
     L["The guild you'd like to join"] = "La guilde que vous aimeriez rejoindre"
+    L["Pick a guild"] = "Choisissez une guilde"
     L["Only its recruiters see your request."] = "Seuls ses recruteurs voient votre demande."
     L["A note for the recruiters (optional)"] = "Une note pour les recruteurs (facultatif)"
     L["Until I turn it off"] = "Jusqu'à ce que je l'arrête"
