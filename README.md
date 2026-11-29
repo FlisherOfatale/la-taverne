@@ -88,15 +88,15 @@ For moving a character, often an alt, from one guild of the alliance to another.
 
 - **Available to recruit:** members who may invite to their guild tick it, until they log out (a `/reload` keeps it). When they log in, La Taverne asks whether they're available: **Yes**, **No**, or **Don't ask again** (until they tick it themselves). In a dungeon they stay available, marked "in a dungeon".
 - **Looking to join a guild:** pick a guild of the alliance (your own too, to find one of its recruiters), add a note if you like, and choose whether it lasts until you turn it off or for this session only. Only that guild's recruiters see it, and it ends by itself once you've joined that guild.
-- A popup tells you when one of that guild's recruiters becomes available, and again when they come out of a dungeon. Recruiters get a popup for each new candidate, and a list with **Whisper** and **Invite to guild**. A player still in another guild has to leave it first: the game refuses the invitation otherwise.
-- Popups never show during a fight (nor in dungeons with **Quiet in dungeons, raids and combat**); a recruiter's wait until they're out of the dungeon. Nothing is written in chat.
+- A popup tells you when one of that guild's recruiters becomes available, and again when they come out of a dungeon: whisper them, and you arrange the rest together. Recruiters get no popup: they see who's looking in a list, with **Whisper** and **Invite to guild** (a player still in another guild has to leave it first: the game refuses the invitation otherwise).
+- The popup never shows during a fight (nor in dungeons with **Quiet in dungeons, raids and combat**), and one at a time. Nothing is written in chat.
 
 ### World map
 
 - Your guildmates and allied players who run La Taverne show as class-colored dots on the world map: a green ring for your guild, a blue ring for allies. Hover a dot for the name, guild, level and place.
 - Positions go out every 10 seconds while you move (every minute while you stand still), and the dots glide in between.
 - **Sharing is on**, from the first notice in chat. It never shares from inside a dungeon, raid or battleground. To turn it off: **Options > Map**.
-- Your party and raid show with a gold ring, bigger than the game's own dots. **Flash my group (5 s)** makes them beat so you find them at a glance: the lynx tab's menu on the game's map, or La Taverne's switches in OpenMap's menu.
+- Your party and raid show with a gold ring, bigger than the game's own dots. **Flash my group (5 s)** makes them beat so you find them at a glance: the round button in the map's bottom left corner while you're in a group (on OpenMap's map too), or the lynx tab's menu on the game's map.
 - To show or hide your guild's and the allies' dots: the lynx tab on the world map, the minimap button's right-click menu, or **Options > Map**.
 
 ### Auto-invite
@@ -235,15 +235,15 @@ Pour passer un personnage, souvent un alt, d'une guilde de l'alliance à une aut
 
 - **Disponible pour recruter :** les membres qui peuvent inviter dans leur guilde le cochent, jusqu'à leur déconnexion (un `/reload` le garde). À la connexion, La Taverne leur demande s'ils sont disponibles : **Oui**, **Non**, ou **Ne plus demander** (jusqu'à ce qu'ils le cochent eux-mêmes). En donjon, ils restent disponibles, marqués « en donjon ».
 - **Rejoindre une guilde :** choisissez une guilde de l'alliance (la vôtre aussi, pour trouver un de ses recruteurs), ajoutez une note si vous voulez, et choisissez si ça dure jusqu'à ce que vous l'arrêtiez ou pour cette session seulement. Seuls les recruteurs de cette guilde le voient, et ça s'arrête tout seul une fois cette guilde rejointe.
-- Une fenêtre vous prévient quand un recruteur de cette guilde devient disponible, et de nouveau quand il sort d'un donjon. Les recruteurs ont une fenêtre pour chaque nouveau candidat, et une liste avec **Chuchoter** et **Inviter dans la guilde**. Un joueur encore dans une autre guilde doit d'abord la quitter : sinon le jeu refuse l'invitation.
-- Ces fenêtres n'apparaissent jamais en combat (ni en donjon avec **Silencieux en donjon, en raid et en combat**) ; celles d'un recruteur attendent sa sortie du donjon. Rien n'est écrit dans le chat.
+- Une fenêtre vous prévient quand un recruteur de cette guilde devient disponible, et de nouveau quand il sort d'un donjon : chuchotez-lui, et vous arrangez le reste ensemble. Les recruteurs n'ont pas de fenêtre : ils voient qui cherche dans une liste, avec **Chuchoter** et **Inviter dans la guilde** (un joueur encore dans une autre guilde doit d'abord la quitter : sinon le jeu refuse l'invitation).
+- Cette fenêtre n'apparaît jamais en combat (ni en donjon avec **Silencieux en donjon, en raid et en combat**), et une seule à la fois. Rien n'est écrit dans le chat.
 
 ### Carte du monde
 
 - Les membres de votre guilde et les joueurs alliés qui utilisent La Taverne s'affichent en points de la couleur de leur classe sur la carte du monde : un anneau vert pour votre guilde, bleu pour les alliés. Survolez un point pour le nom, la guilde, le niveau et l'endroit.
 - Les positions partent toutes les 10 secondes quand vous bougez (toutes les minutes à l'arrêt), et les points glissent entre les deux.
 - **Le partage est actif**, à partir du premier avis dans le chat. Il ne partage jamais depuis un donjon, un raid ou un champ de bataille. Pour le désactiver : **Options > Carte**.
-- Votre groupe et votre raid ont un anneau doré, plus gros que les points du jeu. **Faire clignoter mon groupe (5 s)** les fait battre pour les repérer d'un coup d'œil : le menu de l'onglet lynx sur la carte du jeu, ou les options de La Taverne dans le menu d'OpenMap.
+- Votre groupe et votre raid ont un anneau doré, plus gros que les points du jeu. **Faire clignoter mon groupe (5 s)** les fait battre pour les repérer d'un coup d'œil : le bouton rond en bas à gauche de la carte quand vous êtes en groupe (sur la carte d'OpenMap aussi), ou le menu de l'onglet lynx sur la carte du jeu.
 - Pour afficher ou cacher les points de votre guilde et des alliés : l'onglet lynx sur la carte du monde, le menu du clic droit sur le bouton de la minicarte, ou **Options > Carte**.
 
 ### Invitation automatique

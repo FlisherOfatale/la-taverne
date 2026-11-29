@@ -1,22 +1,23 @@
--- Recruiting between the allied guilds: moving a character (often an alt) from one guild of the
--- alliance to another, without catching a recruiter online by luck.
+-- Recruiting between the guilds of an alliance: moving a character (often an alt) to another
+-- guild, without catching a recruiter online by luck.
 --
 -- Recruiter: a member who may invite to the guild says they're available to recruit. For this
 -- session only: a /reload keeps it, a logout ends it. At a real login (not a /reload) a popup asks
 -- whether they are: Yes, No, or Don't ask again (until they turn it on themselves). In a dungeon
--- they stay available, marked "in a dungeon".
--- Candidate: a member of an allied guild says they'd like to join another guild of the alliance,
--- with a short note, until they turn it off or for this session only. It ends by itself once
--- they're in that guild. Only that guild's recruiters show it.
--- Popups: a candidate is told when a recruiter of the guild they want becomes available, and again
--- when that recruiter comes out of a dungeon; a recruiter who is available is told about a new
--- candidate for their guild (after a fight or a dungeon). Never during a fight.
+-- they stay available, marked "in a dungeon". They see who's looking on the page: no popup, the
+-- ones looking make the effort of reaching them.
+-- Looking for a recruiter: a member picks a guild of the alliance (their own too), with a short
+-- note, until they turn it off or for this session only; they arrange the rest together. It
+-- ends by itself once they've joined that guild (not when it was already theirs). Only that
+-- guild's recruiters show it.
+-- Popup: the one looking is told when a recruiter of that guild becomes available, and again
+-- when that recruiter comes out of a dungeon. Never during a fight, one popup at a time.
 --
--- Messages (alliance channel; the sender's guild comes with every allied message):
---   RCT       recruiter -> alliance   available to recruit: inst (in a dungeon), class, level
---   RCT_OFF   recruiter -> alliance   not anymore
---   JOIN      candidate -> alliance   I'd like to join: to (the guild), note, class, level
---   JOIN_OFF  candidate -> alliance   not anymore
+-- Messages (the sender's guild comes with every allied message):
+--   RCT       recruiter -> alliance and own guild   available to recruit: inst (in a dungeon), class, level
+--   RCT_OFF   recruiter -> alliance and own guild   not anymore
+--   JOIN      looking -> the alliance, or the guild channel for their own guild: to (the guild), note, class, level
+--   JOIN_OFF  looking -> the same channel           not anymore
 -- Each one again every HEARTBEAT while on; someone silent for EXPIRE is gone.
 local ADDON, ns = ...
 local Recruit = ns.NewModule("Recruit")
@@ -31,7 +32,7 @@ local ANNOUNCE_AGAIN = 10 * 60 -- the same recruiter (or candidate) shows up aga
 local recruiters = {} -- others: [key] = { key, name, guild, tag, inst, class, level, seen }
 local candidates = {} -- others wanting my guild: [key] = { key, name, guild, tag, to, note, class, level, seen }
 local announced = {}  -- [key] = GetTime() of the last popup about them
-local pending = { found = {}, candidate = {} } -- popups waiting for the end of a fight / dungeon: [key] = true
+local pending = { found = {} } -- recruiters to tell about, waiting for the end of a fight or a popup: [key] = true
 local callbacks = {}
 local sentRct, sentJoin = false, false
 local initialLogin -- true after a real login, false after a /reload (nil until the first loading screen)
@@ -166,10 +167,6 @@ function Recruit:SetRecruiting(on, byHand)
     if on and byHand then s.noAsk = nil end
     if ns.CloseConfirmDialog then ns.CloseConfirmDialog("recruitAsk") end
     self:Broadcast()
-    -- Candidates already waiting: told now.
-    if on then
-        for _, e in pairs(candidates) do Recruit.Announce("candidate", e, true) end
-    end
     ns.Print(on and format(L["You're available to recruit for %s until you log out."], GuildLabel(ns.Guild:GetName()))
         or L["You're no longer available to recruit."])
     Changed()
@@ -189,7 +186,7 @@ function Recruit:SetJoin(to, note, keep)
     -- Recruiters of that guild already available: told at once.
     if not old or old.to ~= to then
         for _, e in pairs(recruiters) do
-            if strtrim(e.guild):lower() == strtrim(to):lower() then Recruit.Announce("found", e, true) end
+            if strtrim(e.guild):lower() == strtrim(to):lower() then Recruit.Announce(e, true) end
         end
     end
     Changed()
@@ -260,24 +257,26 @@ local function OpenPage()
 end
 
 -- Popups --------------------------------------------------------------------------------------
-
-local function Tagged(e)
-    return e.name .. (e.tag and (" [" .. e.tag .. "]") or "")
-end
+-- Only the one looking for a recruiter is told: they make the effort of reaching them. Recruiters
+-- just see who's looking, on the page. One popup at a time: the next waits for this one to close.
 
 local ShowPending -- (below)
 
--- A candidate: the recruiters of the guild I want who are waiting to be told about, in one popup.
+local function DialogOpen()
+    return ns.IsConfirmDialogShown("recruitFound") or ns.IsConfirmDialogShown("recruitAsk")
+end
+
+-- The recruiters of the guild I look for who are waiting to be told about, in one popup.
 local function ShowFound()
     local j = Recruit:GetJoin()
-    if not j then wipe(pending.found) return false end
+    if not j then wipe(pending.found) return end
     local list = {}
     for key in pairs(pending.found) do
         local e = recruiters[key]
         if e then list[#list + 1] = e end
     end
     wipe(pending.found)
-    if #list == 0 then return false end
+    if #list == 0 then return end
     table.sort(list, function(a, b) return a.name < b.name end)
     local names = {}
     for i, e in ipairs(list) do
@@ -296,62 +295,46 @@ local function ShowFound()
         },
     })
     ns.Sound("notice")
-    return true
 end
 
--- A recruiter: one candidate per popup, the next one after an answer.
-local function ShowCandidate()
-    for key in pairs(pending.candidate) do
-        pending.candidate[key] = nil
-        local e = candidates[key]
-        if e and Recruit:IsRecruiting() then
-            announced[key] = GetTime()
-            -- A guildmate looks for one of our recruiters (they arrange the rest): no invitation.
-            local text = e.mine and format(L["%s, of your guild, is looking for a recruiter."], e.name)
-                or format(L["%s would like to join %s."], Tagged(e), GuildLabel(ns.Guild:GetName()))
-            if e.note then text = text .. "\n|cffffffff" .. e.note .. "|r" end
-            local buttons = { { text = L["Whisper"], onClick = function() Recruit.Whisper(e.name) ShowPending() end } }
-            if not e.mine then
-                buttons[#buttons + 1] = { text = L["Invite to guild"], onClick = function() Recruit.Invite(e.name) ShowPending() end }
-            end
-            buttons[#buttons + 1] = { text = L["Later"], onClick = function() ShowPending() end }
-            ns.ConfirmDialog({ kind = "recruitCandidate", text = text, buttons = buttons })
-            ns.Sound("notice")
-            return true
-        end
-    end
-    return false
-end
-
--- Whatever waits, unless now's not the time: a fight, the quiet option (dungeons, combat), and
--- for a recruiter a dungeon too.
+-- What waits, unless now's not the time: a fight, the quiet option (dungeons, combat), or a
+-- popup already open (closed with Escape: the next look, every 5 s, shows what waits).
 ShowPending = function()
-    if Fighting() or ns.Quiet() then return end
-    if next(pending.found) and ShowFound() then return end
-    if next(pending.candidate) and not InDungeon() then ShowCandidate() end
+    if Fighting() or ns.Quiet() or DialogOpen() then return end
+    if next(pending.found) then ShowFound() end
 end
 
--- force: I just turned my flag on (the ones already there are told about once more).
-function Recruit.Announce(kind, e, force)
+-- A recruiter of the guild I look for: told (force: I just started looking, they're told about
+-- once more).
+function Recruit.Announce(e, force)
     local last = announced[e.key]
     if last and not force and GetTime() - last < ANNOUNCE_AGAIN then return end
-    pending[kind][e.key] = true
+    pending.found[e.key] = true
     -- (a moment later: a burst of recruiters at login makes one popup)
     C_Timer.After(2, ShowPending)
 end
 
--- The login question: a real login, may recruit, an alliance, not asked to stop asking.
-local asked = false
+-- The login question: a real login, may recruit, an alliance, not asked to stop asking. The
+-- game may not say yet whether I may invite (the guild's ranks come a little after login):
+-- asked again a few times before giving up.
+local asked, askTries = false, 0
+local ASK_TRIES, ASK_RETRY = 6, 10
 local function AskAtLogin()
     if asked or not initialLogin then return end
     local s = Store().recruit
-    if s.noAsk or s.on or not Recruit:CanRecruit() or not ns.Alliance:IsActive() then return end
-    if Fighting() then C_Timer.After(5, AskAtLogin) return end
+    if s.noAsk or s.on or not ns.Alliance:IsActive() then return end
+    if not Recruit:CanRecruit() then
+        askTries = askTries + 1
+        if askTries < ASK_TRIES then C_Timer.After(ASK_RETRY, AskAtLogin) end
+        return
+    end
+    if Fighting() or DialogOpen() then C_Timer.After(5, AskAtLogin) return end
     asked = true
     ns.ConfirmDialog({
         kind = "recruitAsk",
         text = format(L["Are you available to recruit for %s this session?"], GuildLabel(ns.Guild:GetName()))
-            .. "\n|cff808080" .. L["Candidates from the allied guilds are told, and you're told about them."] .. "|r",
+            .. "
+|cff808080" .. L["Those looking for a recruiter of your guild see you, and whisper you."] .. "|r",
         buttons = {
             { text = L["Yes"], onClick = function() Recruit:SetRecruiting(true) end },
             { text = L["No"] },
@@ -399,10 +382,10 @@ local function OnRecruiter(sender, p, isSelf, scope)
     local j = Recruit:GetJoin()
     if j and strtrim(guild):lower() == strtrim(j.to):lower() then
         if not old then
-            Recruit.Announce("found", e)
+            Recruit.Announce(e)
         elseif old.inst and not e.inst then
             announced[key] = nil
-            Recruit.Announce("found", e)
+            Recruit.Announce(e)
         end
     end
     if not old or (old.inst or false) ~= (e.inst or false) then Changed() end
@@ -435,7 +418,6 @@ local function OnCandidate(sender, p, isSelf, scope)
         mine = scope == "guild" or nil, seen = GetServerTime() }
     Looks(e, p)
     candidates[key] = e
-    if not old and Recruit:IsRecruiting() then Recruit.Announce("candidate", e) end
     if not old or old.note ~= e.note then Changed() end
 end
 
@@ -444,7 +426,6 @@ local function OnCandidateOff(sender, _, isSelf)
     local key = ns.NameKey(sender)
     if candidates[key] then
         candidates[key] = nil
-        pending.candidate[key] = nil
         Changed()
     end
 end
@@ -535,16 +516,22 @@ ns.commands.recruit = function(arg)
         if not Recruit:SetRecruiting(arg == "on", true) then ns.Print(L["Only members who may invite to the guild can recruit."]) end
         return
     end
-    ns.Print(format("recruiting: %s (may invite: %s), asking at login: %s", Recruit:IsRecruiting() and "on" or "off",
-        Recruit:CanRecruit() and "yes" or "no", Store().recruit.noAsk and "no" or "yes"))
+    local yes, no = L["yes"], L["no"]
+    ns.Print(format(L["Recruiting: %s (may invite: %s), asked at login: %s"], Recruit:IsRecruiting() and L["on"] or L["off"],
+        Recruit:CanRecruit() and yes or no, Store().recruit.noAsk and no or yes))
     local j = Recruit:GetJoin()
-    ns.Print(j and format("looking to join: %s (%s)%s", j.to, j.keep and "until turned off" or "this session",
-        Recruit:IsJoinSent() and "" or ", not sent: not an allied guild") or "looking to join: no")
+    if j then
+        ns.Print(format(L["Looking for a recruiter of %s (%s)%s"], GuildLabel(j.to),
+            j.keep and L["until I turn it off"] or L["this session only"],
+            Recruit:IsJoinSent() and "" or (", " .. L["not sent: not a guild of the alliance"])))
+    else
+        ns.Print(L["Not looking for a recruiter."])
+    end
     for _, e in ipairs(Recruit:GetRecruiters()) do
-        ns.Print(format("  recruiter %s [%s]%s, %d s ago", e.name, e.tag or "?", e.inst and " in a dungeon" or "",
-            GetServerTime() - e.seen))
+        ns.Print(format(L["  recruiter %s [%s]%s, %d s ago"], e.name, e.tag or "?",
+            e.inst and (" (" .. L["in a dungeon"] .. ")") or "", GetServerTime() - e.seen))
     end
     for _, e in pairs(candidates) do
-        ns.Print(format("  candidate %s [%s] -> %s, %d s ago", e.name, e.tag or "?", e.to, GetServerTime() - e.seen))
+        ns.Print(format(L["  looking %s [%s] -> %s, %d s ago"], e.name, e.tag or "?", e.to, GetServerTime() - e.seen))
     end
 end

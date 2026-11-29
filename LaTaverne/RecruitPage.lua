@@ -95,7 +95,7 @@ local function Fill()
     if not can then
         p.leftHint:SetText(L["Only members who may invite to the guild can recruit."])
     elseif #list == 0 then
-        p.leftHint:SetText(L["Nobody from the allied guilds is looking to join your guild right now."])
+        p.leftHint:SetText(L["Nobody is looking for a recruiter of your guild right now."])
     else
         p.leftHint:SetText("")
     end
@@ -134,8 +134,8 @@ function ns.BuildRecruitPanel()
     panel = p
     K.NewPageTitle(p, L["Recruiting"], { L["Recruiting"],
         L["Move a character from one guild of the alliance to another, without waiting for a recruiter by luck."],
-        L["Members who may invite to the guild say they're available to recruit, until they log out. Players in the allied guilds who'd like to join see them, and are told when one becomes available."],
-        L["Nothing is written in chat. Only the guild you'd like to join shows your request."] })
+        L["Members who may invite to the guild say they're available to recruit, until they log out. Players looking for a recruiter of a guild (an allied one, or their own) see them, are told when one becomes available, and whisper them."],
+        L["Nothing is written in chat. Only the guild you pick shows your request, on its recruiters' page."] })
 
     -- Left: recruiting for my guild.
     p.recruit = K.NewCheckbox(p, "", function(self)
@@ -144,9 +144,9 @@ function ns.BuildRecruitPanel()
     end)
     p.recruit:SetPoint("TOPLEFT", 8, -40)
     K.WithTooltip(p.recruit, { L["Available to recruit"],
-        L["The allied guilds' players who'd like to join your guild are told, and you're told about each of them. In a dungeon you stay available, marked so."],
+        L["Those looking for a recruiter of your guild see you, are told, and whisper you; you see them in the list below. In a dungeon you stay available, marked so."],
         L["Until you log out (a /reload keeps it)."] })
-    p.candidatesTitle = K.NewLabel(p, L["Looking to join your guild"], "GameFontNormal")
+    p.candidatesTitle = K.NewLabel(p, L["Looking for a recruiter of your guild"], "GameFontNormal")
     p.candidatesTitle:SetPoint("TOPLEFT", 12, -76)
     p.candidates = K.NewScrollList(p, ROW_H, InitCandidate)
     p.candidates:SetPoint("TOPLEFT", 8, -96)

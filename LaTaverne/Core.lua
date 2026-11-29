@@ -736,6 +736,11 @@ function ns.CloseConfirmDialog(kind)
     if f and f:IsShown() then f:Hide() end
 end
 
+function ns.IsConfirmDialogShown(kind)
+    local f = confirmDialogs[kind]
+    return f ~= nil and f:IsShown() and true or false
+end
+
 -- Slash commands: modules add handlers to ns.commands.
 ns.commands = {}
 

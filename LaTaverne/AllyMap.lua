@@ -12,9 +12,9 @@
 -- OpenMap's is used, except reading its saved "share" switches to avoid a second dot where
 -- OpenMap already draws the same player (both share through it).
 -- My party or raid: a gold ring round a class-coloured dot, bigger than the game's and
--- OpenMap's own, where the game says they are (not a guild dot); "Flash my group" (the lynx
--- tab's menu, OpenMap's menu, /taverne map flash) makes them beat for a few seconds. A dot goes
--- after GONE_AFTER without news.
+-- OpenMap's own, where the game says they are (not a guild dot); "Flash my group" (a round
+-- button in the map's corner while in a group, the lynx tab's menu, /taverne map flash) makes
+-- them beat for a few seconds. A dot goes after GONE_AFTER without news.
 -- Relayed positions (RMAP, Relay.lua): an allied guild's relay passes on its members who share
 -- through OpenMap without La Taverne. Shown like the allied guilds' other dots, a little behind
 -- (every 30 s to 2 min, so they last RELAYED_GONE), never over a player's own position.
@@ -523,13 +523,8 @@ flash:SetScript("OnUpdate", function(self)
     end
     if left <= 0 then
         self:Hide()
-        if OpenMapAPI and OpenMapAPI.RefreshMenuToggles then pcall(OpenMapAPI.RefreshMenuToggles) end
     end
 end)
-
-function AllyMap:IsFlashing()
-    return flash:IsShown()
-end
 
 function provider:RemoveAllData()
     self:GetMap():RemoveAllPinsByTemplate(PIN)
@@ -600,7 +595,6 @@ function AllyMap:FlashGroup()
     UpdateGroup()
     flash.untilAt = GetTime() + FLASH_FOR
     flash:Show()
-    if OpenMapAPI and OpenMapAPI.RefreshMenuToggles then pcall(OpenMapAPI.RefreshMenuToggles) end
     return true
 end
 
@@ -838,7 +832,8 @@ function AllyMap:ZoneOf(name)
     for _ = 1, 5 do
         local ok, info = pcall(C_Map.GetMapInfo, mapID)
         if not ok or not info then return nil end
-        if info.mapType <= ZONE_TYPE or not info.parentMapID or info.parentMapID == 0 then
+        local kind = tonumber(info.mapType)
+        if not kind or kind <= ZONE_TYPE or not info.parentMapID or info.parentMapID == 0 then
             return type(info.name) == "string" and info.name ~= "" and info.name or nil
         end
         mapID = info.parentMapID
@@ -868,15 +863,6 @@ local function AddOpenMapToggles()
         id = "allies", label = L["Allied guilds (La Taverne)"], section = "La Taverne", icon = LYNX,
         get = function() return Settings().showAllies end,
         set = function(v) AllyMap:SetShow("ally", v) end,
-    })
-    -- (OpenMap's menu only has switches: this one is on while the flash lasts)
-    pcall(OpenMapAPI.RegisterMenuToggle, "LaTaverne", {
-        id = "flash", label = L["Flash my group (5 s)"], section = "La Taverne", icon = LYNX,
-        get = function() return AllyMap:IsFlashing() end,
-        set = function()
-            local ok, why = AllyMap:FlashGroup()
-            if not ok and why then ns.Print(why) end
-        end,
     })
     if OpenMapAPI.RegisterCallback then
         pcall(OpenMapAPI.RegisterCallback, AllyMap, "OpenMap_StitchedChanged", function() Refresh() end)
@@ -1009,6 +995,60 @@ local function MakeMapButton()
     AllyMap:UpdateMapButton()
 end
 
+-- Flash my group: a round button in the map's bottom left corner, while I'm in a group, on the
+-- game's map and on OpenMap's (its menu only takes switches, and this is a button).
+local flashButton
+local FLASH_BUTTON = 31
+
+function AllyMap:UpdateFlashButton()
+    if flashButton then flashButton:SetShown(IsInGroup() and true or false) end
+end
+
+local function MakeFlashButton()
+    local map = WorldMapFrame
+    local sc = map and map.ScrollContainer
+    if flashButton or not sc then return end
+    -- (the round button of the minimap's, as LibDBIcon draws it: 31 across, its ring at the top left)
+    local b = CreateFrame("Button", nil, map)
+    b:SetSize(FLASH_BUTTON, FLASH_BUTTON)
+    b:SetPoint("BOTTOMLEFT", sc, "BOTTOMLEFT", 10, 10)
+    b:SetFrameLevel(math.min(sc:GetFrameLevel() + 9300, 9950)) -- (over the map and its pins)
+    b.background = b:CreateTexture(nil, "BACKGROUND")
+    b.background:SetSize(24, 24)
+    b.background:SetPoint("CENTER")
+    b.background:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetSize(18, 18)
+    b.icon:SetPoint("CENTER")
+    b.icon:SetTexture("Interface\\Icons\\Spell_Holy_MindVision")
+    -- Round: the icon cut to a disc.
+    local mask = b:CreateMaskTexture()
+    mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    mask:SetAllPoints(b.icon)
+    b.icon:AddMaskTexture(mask)
+    b.border = b:CreateTexture(nil, "OVERLAY")
+    b.border:SetSize(50, 50)
+    b.border:SetPoint("TOPLEFT")
+    b.border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+    b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight", "ADD")
+    b:SetScript("OnMouseDown", function(self) self.icon:SetVertexColor(0.75, 0.75, 0.75) end)
+    b:SetScript("OnMouseUp", function(self) self.icon:SetVertexColor(1, 1, 1) end)
+    b:SetScript("OnClick", function()
+        local ok, why = AllyMap:FlashGroup()
+        if not ok and why then ns.Print(why) end
+    end)
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(L["Flash my group (5 s)"])
+        GameTooltip:AddLine(L["Your group's dots beat for a few seconds, to find them at a glance."], 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", GameTooltip_Hide)
+    flashButton = b
+    map:HookScript("OnShow", function() AllyMap:UpdateFlashButton() end)
+    AllyMap:UpdateFlashButton()
+end
+
 -- Before a reload that changes the guild (test mode on or off): "off" now, on the side I'm
 -- leaving, so my dot goes away there instead of after GONE_AFTER.
 function AllyMap:StopSharing()
@@ -1021,11 +1061,13 @@ end
 function AllyMap:OnLogin()
     Register()
     MakeMapButton()
+    MakeFlashButton()
     if not registered or not mapButton then
         ns.On("ADDON_LOADED", function(name)
             if name == "Blizzard_WorldMap" then
                 Register()
                 MakeMapButton()
+                MakeFlashButton()
             end
         end)
     end
@@ -1034,7 +1076,10 @@ function AllyMap:OnLogin()
         if name == "OpenMap" then AddOpenMapToggles() end
     end)
     ns.On("PLAYER_REGEN_ENABLED", Refresh)                -- (dots lifted over OpenMap's art again)
-    ns.On("GROUP_ROSTER_UPDATE", Refresh)                 -- (my group: their own ring, not a guild dot)
+    ns.On("GROUP_ROSTER_UPDATE", function()               -- (my group: their own ring, not a guild dot)
+        Refresh()
+        AllyMap:UpdateFlashButton()
+    end)
     -- My group moves on its own (the game says where): looked at twice a second while the map is open.
     C_Timer.NewTicker(GROUP_EVERY, function() if MapShown() then UpdateGroup() end end)
     C_Timer.NewTicker(TICK, Tick)

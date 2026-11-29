@@ -296,15 +296,16 @@ function Alliance:IsInfoKnown()
     return infoKnown
 end
 
--- Current setup as an editable copy: { guilds = { {name, tag, mine} }, key }.
+-- Current setup as an editable copy: { guilds = { {name, tag, mine} }, key }. In the Guild
+-- Info's order (saving it again keeps the officers' order; my guild first only when it's new).
 function Alliance:GetDraft()
     local draft = { guilds = {}, key = config.key }
     local myName = ns.Guild:GetName()
     local hasMine = false
-    for _, entry in ipairs(self:GetGuilds()) do
+    for _, entry in ipairs(self:GetGuildsInOrder()) do
         local mine = ns.Guild:IsMyGuild(entry.name)
         hasMine = hasMine or mine
-        table.insert(draft.guilds, mine and 1 or #draft.guilds + 1, { name = entry.name, tag = entry.tag, mine = mine })
+        draft.guilds[#draft.guilds + 1] = { name = entry.name, tag = entry.tag, mine = mine }
     end
     if not hasMine and myName then
         local tag = myName:gsub("[^%w]", ""):sub(1, 3):upper()
