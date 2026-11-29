@@ -80,7 +80,7 @@ end
 local function Fill()
     if not panel or not panel:IsShown() then return end
     local K, R, p = Kit(), ns.Recruit, panel
-    local guild = ns.Guild:GetName() or "?"
+    local guild = ns.Recruit.GuildLabel(ns.Guild:GetName())
 
     -- Left: recruiting for my guild.
     local can = R:CanRecruit()
@@ -110,8 +110,8 @@ local function Fill()
     p.start:SetEnabled(j ~= nil or draftTo ~= nil)
     if j then
         p.joinState:SetText(R:IsJoinSent()
-            and format(L["Looking to join %s: its recruiters see you, and you're told when one is available."], j.to)
-            or format(L["%s isn't an allied guild anymore: nothing is sent."], j.to))
+            and format(L["Looking to join %s: its recruiters see you, and you're told when one is available."], ns.Recruit.GuildLabel(j.to))
+            or format(L["%s isn't an allied guild anymore: nothing is sent."], ns.Recruit.GuildLabel(j.to)))
     else
         p.joinState:SetText("")
     end
@@ -164,7 +164,7 @@ function ns.BuildRecruitPanel()
     p.pick:SetupMenu(function(_, root)
         for _, g in ipairs(ns.Alliance:GetGuilds()) do
             local mine = ns.Guild:IsMyGuild(g.name)
-            local item = root:CreateRadio(g.name .. (mine and (" " .. L["(your guild)"]) or ""),
+            local item = root:CreateRadio(ns.Recruit.GuildLabel(g.name) .. (mine and (" " .. L["(your guild)"]) or ""),
                 function() return draftTo == g.name end,
                 function()
                     draftTo = g.name

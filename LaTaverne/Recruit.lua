@@ -72,6 +72,15 @@ local function GuildOf(p)
     return type(p.g) == "string" and p.g or nil
 end
 
+-- A guild's name with its tag after it, "Guild Name [TAG]" (the tag in the allied tags' blue),
+-- as everywhere recruiting names a guild.
+function Recruit.GuildLabel(name)
+    if type(name) ~= "string" then return "?" end
+    local tag = ns.Alliance:GetTag(name)
+    return name:gsub("|", "||") .. (tag and (" |cff8fb8e8[" .. tag:gsub("|", "||") .. "]|r") or "")
+end
+local GuildLabel = Recruit.GuildLabel
+
 -- Me ----------------------------------------------------------------------------------------
 
 -- May I invite to my guild? (Everyone may in test mode, like the officer tools.)
@@ -142,7 +151,7 @@ function Recruit:SetRecruiting(on, byHand)
     if on then
         for _, e in pairs(candidates) do Recruit.Announce("candidate", e, true) end
     end
-    ns.Print(on and format(L["You're available to recruit for %s until you log out."], ns.Guild:GetName() or "?")
+    ns.Print(on and format(L["You're available to recruit for %s until you log out."], GuildLabel(ns.Guild:GetName()))
         or L["You're no longer available to recruit."])
     Changed()
     return true
@@ -257,8 +266,8 @@ local function ShowFound()
     local first = list[1].name
     ns.ConfirmDialog({
         kind = "recruitFound",
-        text = #list == 1 and format(L["%s is recruiting for %s now."], names[1], j.to)
-            or format(L["Recruiting for %s now: %s."], j.to, table.concat(names, ", ")),
+        text = #list == 1 and format(L["%s is recruiting for %s now."], names[1], GuildLabel(j.to))
+            or format(L["Recruiting for %s now: %s."], GuildLabel(j.to), table.concat(names, ", ")),
         buttons = {
             { text = L["Whisper"], onClick = function() Recruit.Whisper(first) ShowPending() end },
             { text = L["Recruiting"], onClick = function() OpenPage() ShowPending() end },
@@ -276,7 +285,7 @@ local function ShowCandidate()
         local e = candidates[key]
         if e and Recruit:IsRecruiting() then
             announced[key] = GetTime()
-            local text = format(L["%s would like to join %s."], Tagged(e), ns.Guild:GetName() or "?")
+            local text = format(L["%s would like to join %s."], Tagged(e), GuildLabel(ns.Guild:GetName()))
             if e.note then text = text .. "\n|cffffffff" .. e.note .. "|r" end
             ns.ConfirmDialog({
                 kind = "recruitCandidate",
@@ -321,7 +330,7 @@ local function AskAtLogin()
     asked = true
     ns.ConfirmDialog({
         kind = "recruitAsk",
-        text = format(L["Are you available to recruit for %s this session?"], ns.Guild:GetName() or "?")
+        text = format(L["Are you available to recruit for %s this session?"], GuildLabel(ns.Guild:GetName()))
             .. "\n|cff808080" .. L["Candidates from the allied guilds are told, and you're told about them."] .. "|r",
         buttons = {
             { text = L["Yes"], onClick = function() Recruit:SetRecruiting(true) end },
@@ -438,7 +447,7 @@ end
 local function CheckJoined()
     local j = Recruit:GetJoin()
     if j and ns.Guild:IsMyGuild(j.to) then
-        Recruit:StopJoin(format(L["You're in %s now: you're no longer looking to join it."], j.to))
+        Recruit:StopJoin(format(L["You're in %s now: you're no longer looking to join it."], GuildLabel(j.to)))
     end
 end
 
