@@ -29,6 +29,7 @@ local EXPIRE = 150
 local NOTE_MAX = 80
 local ASK_DELAY = 8            -- seconds after the alliance channel is ready: the login question
 local ANNOUNCE_AGAIN = 10 * 60 -- the same recruiter (or candidate) shows up again: popup only after this long
+local LOGIN_HOLD = 15          -- Yes to the login question: the others hear it this long after (time to settle in)
 
 local recruiters = {} -- others: [key] = { key, name, guild, tag, inst, class, level, seen }
 local candidates = {} -- others wanting my guild: [key] = { key, name, guild, tag, to, note, class, level, seen }
@@ -38,6 +39,7 @@ local callbacks = {}
 local sentRct = false
 local sentJoin = { guild = false, ally = false } -- my request went out on that channel
 local initialLogin -- true after a real login, false after a /reload (nil until the first loading screen)
+local rctHoldUntil -- GetTime(): recruiting from the login question goes out only then
 
 function Recruit:OnChange(fn) callbacks[#callbacks + 1] = fn end
 local function Changed()
@@ -155,7 +157,11 @@ function Recruit:Broadcast()
         broadcastPending = false
         local active = ns.Alliance:IsActive()
         -- A recruiter: to the allied guilds and to my own guild (its members look for one too).
-        if self:IsRecruiting() and active then
+        local hold = rctHoldUntil and rctHoldUntil - GetTime() or 0
+        if self:IsRecruiting() and active and hold > 0 then
+            -- Just said Yes at login: not yet (those looking would whisper at once).
+            C_Timer.After(hold + 0.1, function() Recruit:Broadcast() end)
+        elseif self:IsRecruiting() and active then
             local p = { inst = InDungeon() and 1 or nil }
             ns.Comm:SendAlly("RCT", ClassLevel(p))
             ns.Comm:Send("RCT", ClassLevel({ inst = p.inst }))
@@ -198,6 +204,8 @@ function Recruit:SetRecruiting(on, byHand)
     if on and not self:CanRecruit() then return false end
     s.on = on and true or nil
     if on and byHand then s.noAsk = nil end
+    -- From the login question: a little time to settle in first. By hand: at once.
+    rctHoldUntil = on and not byHand and GetTime() + LOGIN_HOLD or nil
     if ns.CloseConfirmDialog then ns.CloseConfirmDialog("recruitAsk") end
     self:Broadcast()
     ns.Print(on and format(L["You're available to recruit for %s until you log out."], GuildLabel(ns.Guild:GetName()))
