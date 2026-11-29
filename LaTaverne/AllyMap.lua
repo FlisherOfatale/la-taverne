@@ -383,6 +383,12 @@ function PinMixin:OnLoad()
     -- adds them after AcquirePin on clients whose map doesn't.
 end
 
+-- The map calls this on every pin it adds (CheckMouseButtonPassthrough, from AcquirePin), and the
+-- game blocks it for addons during a fight (ADDON_ACTION_BLOCKED for each dot when the map opens
+-- or redraws in combat). Ours never need it: their clicks already go to the map
+-- (SetMouseClickEnabled false). Done nothing, as HereBeDragons does for its pins.
+function PinMixin:SetPassThroughButtons() end
+
 function PinMixin:OnMouseEnter() ShowTooltip(self) end
 function PinMixin:OnMouseLeave() GameTooltip:Hide() end
 
