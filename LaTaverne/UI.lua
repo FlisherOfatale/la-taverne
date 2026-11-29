@@ -5041,9 +5041,11 @@ local function SectionStatus(section)
             if n > 0 then lines[#lines + 1] = { format(L["Looking for a recruiter of your guild: %d"], n), 0.1, 1, 0.1 } end
         end
         local j = R:GetJoin()
-        if j then
-            lines[#lines + 1] = { format(ns.Guild:IsMyGuild(j.to) and L["Looking for a recruiter of %s"] or L["Looking to join %s"],
-                R.GuildLabel(j.to)), 1, 1, 1 }
+        if j and #j.to > 1 then
+            lines[#lines + 1] = { format(L["Looking for a recruiter of %d guilds"], #j.to), 1, 1, 1 }
+        elseif j then
+            lines[#lines + 1] = { format(ns.Guild:IsMyGuild(j.to[1]) and L["Looking for a recruiter of %s"] or L["Looking to join %s"],
+                R.GuildLabel(j.to[1])), 1, 1, 1 }
         end
         lines[#lines + 1] = { format(L["Recruiting now: %d"], #R:GetRecruiters()), 0.8, 0.8, 0.8 }
     elseif section.key == "autoinvite" and ns.Invites:IsActive() then

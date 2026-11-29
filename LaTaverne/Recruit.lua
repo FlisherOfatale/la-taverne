@@ -6,18 +6,19 @@
 -- whether they are: Yes, No, or Don't ask again (until they turn it on themselves). In a dungeon
 -- they stay available, marked "in a dungeon". They see who's looking on the page: no popup, the
 -- ones looking make the effort of reaching them.
--- Looking for a recruiter: a member picks a guild of the alliance (their own too), with a short
--- note, until they turn it off or for this session only; they arrange the rest together. It
--- ends by itself once they've joined that guild (not when it was already theirs). Only that
--- guild's recruiters show it.
--- Popup: the one looking is told when a recruiter of that guild becomes available, and again
--- when that recruiter comes out of a dungeon. Never during a fight, one popup at a time.
+-- Looking for a recruiter: a member ticks one or more guilds of the alliance (their own too),
+-- with a short note, until they turn it off or for this session only; they arrange the rest
+-- together. It ends by itself once they've joined one of those guilds (not one that was already
+-- theirs). Only those guilds' recruiters show it.
+-- Popup: the one looking is told when a recruiter of one of those guilds becomes available, and
+-- again when that recruiter comes out of a dungeon. Never during a fight, one popup at a time.
 --
 -- Messages (the sender's guild comes with every allied message):
 --   RCT       recruiter -> alliance and own guild   available to recruit: inst (in a dungeon), class, level
 --   RCT_OFF   recruiter -> alliance and own guild   not anymore
---   JOIN      looking -> the alliance, or the guild channel for their own guild: to (the guild), note, class, level
---   JOIN_OFF  looking -> the same channel           not anymore
+--   JOIN      looking -> the alliance for the allied guilds, the guild channel for their own guild:
+--             to (a list of guilds), note, class, level
+--   JOIN_OFF  looking -> that channel               not anymore (for those guilds)
 -- Each one again every HEARTBEAT while on; someone silent for EXPIRE is gone.
 local ADDON, ns = ...
 local Recruit = ns.NewModule("Recruit")
@@ -34,7 +35,8 @@ local candidates = {} -- others wanting my guild: [key] = { key, name, guild, ta
 local announced = {}  -- [key] = GetTime() of the last popup about them
 local pending = { found = {} } -- recruiters to tell about, waiting for the end of a fight or a popup: [key] = true
 local callbacks = {}
-local sentRct, sentJoin = false, false
+local sentRct = false
+local sentJoin = { guild = false, ally = false } -- my request went out on that channel
 local initialLogin -- true after a real login, false after a /reload (nil until the first loading screen)
 
 function Recruit:OnChange(fn) callbacks[#callbacks + 1] = fn end
@@ -43,7 +45,7 @@ local function Changed()
     if ns.UI and ns.UI.Refresh then ns.UI:Refresh() end
 end
 
--- Saved per character: recruit = { on, noAsk }, join = { to, note, keep }.
+-- Saved per character: recruit = { on, noAsk }, join = { to = { guilds }, note, keep, from }.
 local function Store()
     local key = ns.FullName("player")
     ns.db.chars[key] = ns.db.chars[key] or {}
@@ -102,21 +104,47 @@ function Recruit:IsRecruiting()
     return Store().recruit.on == true and self:CanRecruit()
 end
 
--- My candidacy: { to, note, keep } or nil.
+-- My candidacy: { to = { guilds }, note, keep, from } or nil.
 function Recruit:GetJoin()
     local j = Store().join
-    return type(j) == "table" and type(j.to) == "string" and j or nil
+    if type(j) ~= "table" then return nil end
+    if type(j.to) == "string" then j.to = { j.to } end -- (one guild, saved by an earlier test build)
+    if type(j.to) ~= "table" or #j.to == 0 then return nil end
+    return j
 end
+
+local function SameGuild(a, b)
+    return type(a) == "string" and type(b) == "string" and strtrim(a):lower() == strtrim(b):lower()
+end
+
+-- Is that guild one of those my candidacy j picked?
+function Recruit.Wants(j, guild)
+    if not j then return false end
+    for _, g in ipairs(j.to) do
+        if SameGuild(g, guild) then return true end
+    end
+    return false
+end
+local Wants = Recruit.Wants
 
 -- A guild I can look for a recruiter of: one of the alliance, mine included.
 local function InAlliance(name)
     return ns.Alliance:IsActive() and (ns.Alliance:IsAllied(name) or ns.Guild:IsMyGuild(name)) and true or false
 end
 
--- My request is going out: the guild is still one of the alliance.
+-- The guilds of my request still in the alliance: those it goes out to.
+function Recruit:JoinGuilds()
+    local j, out = self:GetJoin(), {}
+    if not j then return out end
+    for _, g in ipairs(j.to) do
+        if InAlliance(g) then out[#out + 1] = g end
+    end
+    return out
+end
+
+-- My request is going out: at least one of its guilds is still in the alliance.
 function Recruit:IsJoinSent()
-    local j = self:GetJoin()
-    return j ~= nil and InAlliance(j.to)
+    return #self:JoinGuilds() > 0
 end
 
 local broadcastPending = false
@@ -137,23 +165,28 @@ function Recruit:Broadcast()
             ns.Comm:Send("RCT_OFF", {})
             sentRct = false
         end
-        -- Looking for a recruiter: of my own guild on the guild channel, of another one on the
-        -- alliance's.
-        if self:IsJoinSent() and active then
-            local j = self:GetJoin()
-            local p = ClassLevel({ to = j.to, note = j.note ~= "" and j.note or nil })
-            if ns.Guild:IsMyGuild(j.to) then
-                ns.Comm:Send("JOIN", p)
-                if sentJoin == "ally" then ns.Comm:SendAlly("JOIN_OFF", {}) end
-                sentJoin = "guild"
-            else
-                ns.Comm:SendAlly("JOIN", p)
-                if sentJoin == "guild" then ns.Comm:Send("JOIN_OFF", {}) end
-                sentJoin = "ally"
+        -- Looking for a recruiter: of my own guild on the guild channel, of the allied ones on the
+        -- alliance's (one message for all of them).
+        local j, mine, allied = self:GetJoin(), nil, {}
+        if active then
+            for _, g in ipairs(self:JoinGuilds()) do
+                if ns.Guild:IsMyGuild(g) then mine = g else allied[#allied + 1] = g end
             end
-        elseif sentJoin then
-            if sentJoin == "guild" then ns.Comm:Send("JOIN_OFF", {}) elseif active then ns.Comm:SendAlly("JOIN_OFF", {}) end
-            sentJoin = false
+        end
+        local note = j and j.note ~= "" and j.note or nil
+        if mine then
+            ns.Comm:Send("JOIN", ClassLevel({ to = { mine }, note = note }))
+            sentJoin.guild = true
+        elseif sentJoin.guild then
+            ns.Comm:Send("JOIN_OFF", {})
+            sentJoin.guild = false
+        end
+        if #allied > 0 then
+            ns.Comm:SendAlly("JOIN", ClassLevel({ to = allied, note = note }))
+            sentJoin.ally = true
+        elseif sentJoin.ally then
+            if active then ns.Comm:SendAlly("JOIN_OFF", {}) end
+            sentJoin.ally = false
         end
     end)
 end
@@ -173,21 +206,27 @@ function Recruit:SetRecruiting(on, byHand)
     return true
 end
 
--- Start (or change) my candidacy. keep: until I turn it off (true) or this session only.
--- Returns ok, error text.
-function Recruit:SetJoin(to, note, keep)
+-- Start (or change) my candidacy. guilds: a list of guild names (or one name). keep: until I
+-- turn it off (true) or this session only. Returns ok, error text.
+function Recruit:SetJoin(guilds, note, keep)
     if not ns.Alliance:IsActive() then return false, L["Recruiting needs a Guild Alliance."] end
-    if type(to) ~= "string" or not InAlliance(to) then return false, L["Pick a guild of the alliance first."] end
+    local to, seen = {}, {}
+    for _, g in ipairs(type(guilds) == "table" and guilds or { guilds }) do
+        if type(g) == "string" and InAlliance(g) and not seen[strtrim(g):lower()] then
+            seen[strtrim(g):lower()] = true
+            to[#to + 1] = g
+        end
+    end
+    if #to == 0 then return false, L["Pick at least one guild of the alliance."] end
     local old = self:GetJoin()
     -- from: my guild when I asked (my own guild's recruiters: it doesn't end on being in it).
-    Store().join = { to = to, note = (strtrim(note or ""):gsub("|", "")):sub(1, NOTE_MAX), keep = keep and true or nil,
+    local j = { to = to, note = (strtrim(note or ""):gsub("|", "")):sub(1, NOTE_MAX), keep = keep and true or nil,
         from = ns.Guild:GetName() }
+    Store().join = j
     self:Broadcast()
-    -- Recruiters of that guild already available: told at once.
-    if not old or old.to ~= to then
-        for _, e in pairs(recruiters) do
-            if strtrim(e.guild):lower() == strtrim(to):lower() then Recruit.Announce(e, true) end
-        end
+    -- Recruiters already available of a guild just added: told at once.
+    for _, e in pairs(recruiters) do
+        if Wants(j, e.guild) and not Wants(old, e.guild) then Recruit.Announce(e, true) end
     end
     Changed()
     return true
@@ -241,15 +280,6 @@ function Recruit.Whisper(name)
     if tell then tell(name) end
 end
 
--- Invite to my guild (the game says so if they're still in another guild).
-function Recruit.Invite(name)
-    if C_GuildInfo and type(C_GuildInfo.Invite) == "function" then
-        C_GuildInfo.Invite(name)
-    elseif type(GuildInvite) == "function" then
-        GuildInvite(name)
-    end
-end
-
 local function OpenPage()
     if not ns.UI then return end
     ns.UI:Open()
@@ -266,28 +296,43 @@ local function DialogOpen()
     return ns.IsConfirmDialogShown("recruitFound") or ns.IsConfirmDialogShown("recruitAsk")
 end
 
--- The recruiters of the guild I look for who are waiting to be told about, in one popup.
+-- The recruiters of the guilds I look for who are waiting to be told about, in one popup.
 local function ShowFound()
     local j = Recruit:GetJoin()
     if not j then wipe(pending.found) return end
     local list = {}
     for key in pairs(pending.found) do
         local e = recruiters[key]
-        if e then list[#list + 1] = e end
+        if e and Wants(j, e.guild) then list[#list + 1] = e end -- (a guild unticked since: not anymore)
     end
     wipe(pending.found)
     if #list == 0 then return end
-    table.sort(list, function(a, b) return a.name < b.name end)
+    table.sort(list, function(a, b)
+        if (a.guild or "") ~= (b.guild or "") then return (a.guild or "") < (b.guild or "") end
+        return a.name < b.name
+    end)
+    local oneGuild = true
+    for _, e in ipairs(list) do
+        if not SameGuild(e.guild, list[1].guild) then oneGuild = false end
+    end
     local names = {}
     for i, e in ipairs(list) do
-        names[i] = e.name .. (e.inst and (" |cff808080(" .. L["in a dungeon"] .. ")|r") or "")
+        names[i] = e.name .. (oneGuild and "" or (" (" .. GuildLabel(e.guild) .. ")"))
+            .. (e.inst and (" |cff808080(" .. L["in a dungeon"] .. ")|r") or "")
         announced[e.key] = GetTime()
     end
     local first = list[1].name
+    local text
+    if #list == 1 then
+        text = format(L["%s is recruiting for %s now."], names[1], GuildLabel(list[1].guild))
+    elseif oneGuild then
+        text = format(L["Recruiting for %s now: %s."], GuildLabel(list[1].guild), table.concat(names, ", "))
+    else
+        text = format(L["Recruiting now for guilds you picked: %s."], table.concat(names, ", "))
+    end
     ns.ConfirmDialog({
         kind = "recruitFound",
-        text = #list == 1 and format(L["%s is recruiting for %s now."], names[1], GuildLabel(j.to))
-            or format(L["Recruiting for %s now: %s."], GuildLabel(j.to), table.concat(names, ", ")),
+        text = text,
         buttons = {
             { text = L["Whisper"], onClick = function() Recruit.Whisper(first) ShowPending() end },
             { text = L["Recruiting"], onClick = function() OpenPage() ShowPending() end },
@@ -304,7 +349,7 @@ ShowPending = function()
     if next(pending.found) then ShowFound() end
 end
 
--- A recruiter of the guild I look for: told (force: I just started looking, they're told about
+-- A recruiter of a guild I look for: told (force: I just started looking, they're told about
 -- once more).
 function Recruit.Announce(e, force)
     local last = announced[e.key]
@@ -377,9 +422,8 @@ local function OnRecruiter(sender, p, isSelf, scope)
         seen = GetServerTime() }
     Looks(e, p)
     recruiters[key] = e
-    -- The guild I look for a recruiter of: one who just became available, or came out of a dungeon.
-    local j = Recruit:GetJoin()
-    if j and strtrim(guild):lower() == strtrim(j.to):lower() then
+    -- A guild I look for a recruiter of: one who just became available, or came out of a dungeon.
+    if Wants(Recruit:GetJoin(), guild) then
         if not old then
             Recruit.Announce(e)
         elseif old.inst and not e.inst then
@@ -400,30 +444,41 @@ local function OnRecruiterOff(sender, _, isSelf)
     end
 end
 
+-- Is my guild among the guilds of a JOIN message (a list, or one name)?
+local function ForMyGuild(to)
+    if type(to) == "string" then return ns.Guild:IsMyGuild(to) end
+    if type(to) ~= "table" then return false end
+    for _, g in ipairs(to) do
+        if type(g) == "string" and ns.Guild:IsMyGuild(g) then return true end
+    end
+    return false
+end
+
 local function OnCandidate(sender, p, isSelf, scope)
     local guild = SenderGuild(p, scope)
     if isSelf or not guild then return end
     local key = ns.NameKey(sender)
     -- Only for my guild: anyone else's request isn't kept, nor shown.
-    if type(p.to) ~= "string" or not ns.Guild:IsMyGuild(p.to) then
-        if candidates[key] then
+    if not ForMyGuild(p.to) then
+        if candidates[key] and candidates[key].scope == scope then
             candidates[key] = nil
             Changed()
         end
         return
     end
     local old = candidates[key]
-    local e = { key = key, name = sender, guild = guild, tag = ns.Alliance:GetTag(guild), to = p.to, note = Note(p),
-        mine = scope == "guild" or nil, seen = GetServerTime() }
+    local e = { key = key, name = sender, guild = guild, tag = ns.Alliance:GetTag(guild), to = ns.Guild:GetName(),
+        note = Note(p), scope = scope, mine = scope == "guild" or nil, seen = GetServerTime() }
     Looks(e, p)
     candidates[key] = e
     if not old or old.note ~= e.note then Changed() end
 end
 
-local function OnCandidateOff(sender, _, isSelf)
+local function OnCandidateOff(sender, _, isSelf, scope)
     if isSelf then return end
     local key = ns.NameKey(sender)
-    if candidates[key] then
+    -- (the channel it came on only: a guildmate who stops the allied part still looks for mine)
+    if candidates[key] and candidates[key].scope == scope then
         candidates[key] = nil
         Changed()
     end
@@ -457,13 +512,16 @@ local function Tick()
     ShowPending()
 end
 
--- In the guild I wanted: done (not when it was already mine when I asked: my own guild's
--- recruiters).
+-- In one of the guilds I wanted: done, for all of them (not when it was already mine when I
+-- asked: my own guild's recruiters).
 local function CheckJoined()
     local j = Recruit:GetJoin()
-    local already = j and type(j.from) == "string" and strtrim(j.from):lower() == strtrim(j.to):lower()
-    if j and not already and ns.Guild:IsMyGuild(j.to) then
-        Recruit:StopJoin(format(L["You're in %s now: you're no longer looking to join it."], GuildLabel(j.to)))
+    if not j then return end
+    for _, g in ipairs(j.to) do
+        if ns.Guild:IsMyGuild(g) and not SameGuild(j.from, g) then
+            Recruit:StopJoin(format(L["You're in %s now: you're no longer looking for a guild."], GuildLabel(g)))
+            return
+        end
     end
 end
 
@@ -520,7 +578,9 @@ ns.commands.recruit = function(arg)
         Recruit:CanRecruit() and yes or no, Store().recruit.noAsk and no or yes))
     local j = Recruit:GetJoin()
     if j then
-        ns.Print(format(L["Looking for a recruiter of %s (%s)%s"], GuildLabel(j.to),
+        local labels = {}
+        for i, g in ipairs(j.to) do labels[i] = GuildLabel(g) end
+        ns.Print(format(L["Looking for a recruiter of %s (%s)%s"], table.concat(labels, ", "),
             j.keep and L["until I turn it off"] or L["this session only"],
             Recruit:IsJoinSent() and "" or (", " .. L["not sent: not a guild of the alliance"])))
     else
