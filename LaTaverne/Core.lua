@@ -219,7 +219,6 @@ local DEFAULTS = {
         showGuild = true,  -- dots for my guild's members
         showAllies = true, -- dots for the allied guilds' members
         button = true,     -- the lynx button on the game's map (not with OpenMap's map)
-        dotScale = 1,      -- the dots' size, 0.8 to 2 (my group's ring too)
         told = false,      -- the "your position is shared" line was shown once
     },
     relay = {         -- guild relay (Relay.lua)

@@ -96,7 +96,7 @@ For moving a character, often an alt, from one guild of the alliance to another.
 - Your guildmates and allied players who run La Taverne show as class-colored dots on the world map: a green ring for your guild, a blue ring for allies. Hover a dot for the name, guild, level and place.
 - Positions go out every 10 seconds while you move (every minute while you stand still), and the dots glide in between.
 - **Sharing is on**, from the first notice in chat. It never shares from inside a dungeon, raid or battleground. To turn it off: **Options > Map**.
-- Your party and raid show with a gold ring, bigger than the game's own dots. **Flash my group (5 s)** makes them beat so you find them at a glance: the lynx tab's menu on the game's map, or La Taverne's switches in OpenMap's menu. **Options > Map > Dot size** makes all these dots bigger or smaller (80 % to 200 %).
+- Your party and raid show with a gold ring, bigger than the game's own dots. **Flash my group (5 s)** makes them beat so you find them at a glance: the lynx tab's menu on the game's map, or La Taverne's switches in OpenMap's menu.
 - To show or hide your guild's and the allies' dots: the lynx tab on the world map, the minimap button's right-click menu, or **Options > Map**.
 
 ### Auto-invite
@@ -243,7 +243,7 @@ Pour passer un personnage, souvent un alt, d'une guilde de l'alliance à une aut
 - Les membres de votre guilde et les joueurs alliés qui utilisent La Taverne s'affichent en points de la couleur de leur classe sur la carte du monde : un anneau vert pour votre guilde, bleu pour les alliés. Survolez un point pour le nom, la guilde, le niveau et l'endroit.
 - Les positions partent toutes les 10 secondes quand vous bougez (toutes les minutes à l'arrêt), et les points glissent entre les deux.
 - **Le partage est actif**, à partir du premier avis dans le chat. Il ne partage jamais depuis un donjon, un raid ou un champ de bataille. Pour le désactiver : **Options > Carte**.
-- Votre groupe et votre raid ont un anneau doré, plus gros que les points du jeu. **Faire clignoter mon groupe (5 s)** les fait battre pour les repérer d'un coup d'œil : le menu de l'onglet lynx sur la carte du jeu, ou les options de La Taverne dans le menu d'OpenMap. **Options > Carte > Taille des points** grossit ou réduit tous ces points (de 80 % à 200 %).
+- Votre groupe et votre raid ont un anneau doré, plus gros que les points du jeu. **Faire clignoter mon groupe (5 s)** les fait battre pour les repérer d'un coup d'œil : le menu de l'onglet lynx sur la carte du jeu, ou les options de La Taverne dans le menu d'OpenMap.
 - Pour afficher ou cacher les points de votre guilde et des alliés : l'onglet lynx sur la carte du monde, le menu du clic droit sur le bouton de la minicarte, ou **Options > Carte**.
 
 ### Invitation automatique

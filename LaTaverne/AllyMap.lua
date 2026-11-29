@@ -13,8 +13,8 @@
 -- OpenMap already draws the same player (both share through it).
 -- My party or raid: a gold ring round a class-coloured dot, bigger than the game's and
 -- OpenMap's own, where the game says they are (not a guild dot); "Flash my group" (the lynx
--- tab's menu, OpenMap's menu, /taverne map flash) makes them beat for a few seconds. The dots'
--- size: Options, Map. A dot goes after GONE_AFTER without news.
+-- tab's menu, OpenMap's menu, /taverne map flash) makes them beat for a few seconds. A dot goes
+-- after GONE_AFTER without news.
 -- Relayed positions (RMAP, Relay.lua): an allied guild's relay passes on its members who share
 -- through OpenMap without La Taverne. Shown like the allied guilds' other dots, a little behind
 -- (every 30 s to 2 min, so they last RELAYED_GONE), never over a player's own position.
@@ -36,7 +36,6 @@ local GROUP_RING, GROUP_DOT = 22, 16
 local GROUP_GOLD = { 1, 0.82, 0 }
 local GROUP_EVERY = 0.5  -- seconds between looks at where my group is, while the map is open
 local FLASH_FOR = 5      -- seconds "Flash my group" lasts
-local SCALE_MIN, SCALE_MAX = 0.8, 2 -- the dots' size (Options, Map)
 local GLIDE = SEND_EVERY -- seconds a dot takes to slide to its new place
 local JUMP = 0.1        -- a move this big on the shown map (a flight, a portal): placed at once, no slide
 local FULL_EVERY = 60   -- seconds between messages that also carry class, level and character ID
@@ -55,12 +54,6 @@ end
 
 local function Settings()
     return ns.db.allyMap
-end
-
--- The dots' size, Options > Map: 0.8 to 2 times their own.
-local function Scale()
-    local k = tonumber(Settings().dotScale) or 1
-    return math.max(SCALE_MIN, math.min(SCALE_MAX, k))
 end
 
 -- OpenMap ----------------------------------------------------------------------------------
@@ -393,10 +386,10 @@ end
 function PinMixin:OnMouseEnter() ShowTooltip(self) end
 function PinMixin:OnMouseLeave() GameTooltip:Hide() end
 
--- Its size: the dot's own (a group member's bigger), times Options' size, times pulse (the
--- flash's beat, 1 otherwise). The ring stays as thick, in proportion.
+-- Its size: the dot's own (a group member's bigger), times pulse (the flash's beat, 1
+-- otherwise). The ring stays as thick, in proportion.
 function PinMixin:Resize(pulse)
-    local k = Scale() * (pulse or 1)
+    local k = pulse or 1
     local ring, dot = DOT_SIZE, DOT_SIZE - 4
     if self.entry and self.entry.group then ring, dot = GROUP_RING, GROUP_DOT end
     self:SetSize(ring * k, ring * k)
@@ -824,15 +817,6 @@ function AllyMap:SettingsChanged()
     Tick()
     Refresh()
 end
-
--- The dots' size (Options, Map): 0.8 to 2, in steps of 0.1.
-function AllyMap:SetDotScale(k)
-    k = math.floor((tonumber(k) or 1) * 10 + 0.5) / 10
-    Settings().dotScale = math.max(SCALE_MIN, math.min(SCALE_MAX, k))
-    Refresh()
-end
-
-function AllyMap:GetDotScale() return Scale() end
 
 function AllyMap:SetShow(scope, on)
     local s = Settings()
