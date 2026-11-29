@@ -1320,6 +1320,8 @@ if GetLocale() == "frFR" then
     L["not sent: not a guild of the alliance"] = "pas envoyé : pas une guilde de l'alliance"
     L["Recruiting now"] = "Recrutent en ce moment"
     L["Recruiting now: %d"] = "Recrutent en ce moment : %d"
+    L["Looking for a guild..."] = "Je cherche une guilde..."
+    L["Looking for a guild"] = "Cherche une guilde"
     L["Nobody in the allied guilds is recruiting right now."] = "Personne ne recrute dans les guildes alliées en ce moment."
 end
 
