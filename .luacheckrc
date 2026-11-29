@@ -37,7 +37,6 @@ read_globals = {
 
     -- Functions
     "Ambiguate", "BetterDate", "debugprofilestop", "CanEditGuildInfo", "CanGuildInvite", "CanViewOfficerNote",
-    "GuildInvite",
     "ChatFrame_AddMessageEventFilter", "ChatFrame_MessageEventHandler", "ChatFrame_OnEvent",
     "ChatFrame_RemoveChannel", "ChatFrame_SendTell", "ClearOverrideBindings",
     "CreateAtlasMarkup", "CreateDataProvider", "CreateFrame", "CreateFramePool",
