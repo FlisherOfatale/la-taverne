@@ -19,7 +19,7 @@
 - **Shared guild chat:** your guild chat and the allied guilds' are one, with real item and spell links. Members without La Taverne are included too, through the guild relay.
 - **Alliance:** who is online with La Taverne in each guild, and what each guild has going on.
 - **Professions:** find who in your guild or the allied guilds can make a recipe, and whisper them.
-- **Recruiting:** say you'd like to join another guild of the alliance, and be told when one of its recruiters is available.
+- **Recruiting:** say which guilds of the alliance you'd like to join, and be told when one of their recruiters is available.
 - **World map:** your guildmates and allies as dots on the map, moving as they go.
 - **Auto-invite:** members who type `+1` (or your own keywords) in guild chat get a party invite.
 
@@ -87,8 +87,8 @@ The guilds talk over a hidden channel. If the game drops it (a chat server hiccu
 For moving a character, often an alt, from one guild of the alliance to another. The tab only shows when your guild is part of a Guild Alliance.
 
 - **Available to recruit:** members who may invite to their guild tick it, until they log out (a `/reload` keeps it). When they log in, La Taverne asks whether they're available: **Yes**, **No**, or **Don't ask again** (until they tick it themselves). In a dungeon they stay available, marked "in a dungeon".
-- **Looking to join a guild:** pick a guild of the alliance (your own too, to find one of its recruiters), add a note if you like, and choose whether it lasts until you turn it off or for this session only. Only that guild's recruiters see it, and it ends by itself once you've joined that guild.
-- A popup tells you when one of that guild's recruiters becomes available, and again when they come out of a dungeon: whisper them, and you arrange the rest together. Recruiters get no popup: they see who's looking in a list, with **Whisper** and **Invite to guild** (a player still in another guild has to leave it first: the game refuses the invitation otherwise).
+- **Looking to join a guild:** tick one or more guilds of the alliance (your own too, to find one of its recruiters), add a note if you like, and choose whether it lasts until you turn it off or for this session only. Only the guilds you tick see it. Once started, ticking or unticking a guild changes it at once, and it ends by itself once you've joined one of them.
+- A popup tells you when a recruiter of one of those guilds becomes available, and again when they come out of a dungeon: whisper them, and you arrange the rest together, invitation included. Recruiters get no popup: they see who's looking in a list at the top of the page, with **Whisper**.
 - The popup never shows during a fight (nor in dungeons with **Quiet in dungeons, raids and combat**), and one at a time. Nothing is written in chat.
 
 ### World map
@@ -166,7 +166,7 @@ The code is under the MIT license. The names "La Taverne" and "Nation du Québec
 - **Chat de guilde partagé :** votre chat de guilde et celui des guildes alliées n'en font qu'un, avec de vrais liens d'objets et de sorts. Les membres sans La Taverne en font partie aussi, grâce au relais de guilde.
 - **Alliance :** qui est en ligne avec La Taverne dans chaque guilde, et ce qui se passe dans chacune.
 - **Métiers :** trouvez qui, dans votre guilde ou les guildes alliées, peut fabriquer une recette, et chuchotez-lui.
-- **Recrutement :** indiquez que vous aimeriez rejoindre une autre guilde de l'alliance, et soyez prévenu quand un de ses recruteurs est disponible.
+- **Recrutement :** indiquez quelles guildes de l'alliance vous aimeriez rejoindre, et soyez prévenu quand un de leurs recruteurs est disponible.
 - **Carte du monde :** les membres de votre guilde et les alliés en points sur la carte, qui bougent avec eux.
 - **Invitation automatique :** les membres qui tapent `+1` (ou vos propres mots-clés) dans le chat de guilde reçoivent une invitation de groupe.
 
@@ -234,8 +234,8 @@ Les guildes communiquent par un canal caché. Si le jeu le coupe (un hoquet du s
 Pour passer un personnage, souvent un alt, d'une guilde de l'alliance à une autre. L'onglet n'apparaît que si votre guilde fait partie d'une Alliance de guildes.
 
 - **Disponible pour recruter :** les membres qui peuvent inviter dans leur guilde le cochent, jusqu'à leur déconnexion (un `/reload` le garde). À la connexion, La Taverne leur demande s'ils sont disponibles : **Oui**, **Non**, ou **Ne plus demander** (jusqu'à ce qu'ils le cochent eux-mêmes). En donjon, ils restent disponibles, marqués « en donjon ».
-- **Rejoindre une guilde :** choisissez une guilde de l'alliance (la vôtre aussi, pour trouver un de ses recruteurs), ajoutez une note si vous voulez, et choisissez si ça dure jusqu'à ce que vous l'arrêtiez ou pour cette session seulement. Seuls les recruteurs de cette guilde le voient, et ça s'arrête tout seul une fois cette guilde rejointe.
-- Une fenêtre vous prévient quand un recruteur de cette guilde devient disponible, et de nouveau quand il sort d'un donjon : chuchotez-lui, et vous arrangez le reste ensemble. Les recruteurs n'ont pas de fenêtre : ils voient qui cherche dans une liste, avec **Chuchoter** et **Inviter dans la guilde** (un joueur encore dans une autre guilde doit d'abord la quitter : sinon le jeu refuse l'invitation).
+- **Rejoindre une guilde :** cochez une ou plusieurs guildes de l'alliance (la vôtre aussi, pour trouver un de ses recruteurs), ajoutez une note si vous voulez, et choisissez si ça dure jusqu'à ce que vous l'arrêtiez ou pour cette session seulement. Seules les guildes cochées le voient. Une fois lancé, cocher ou décocher une guilde le change tout de suite, et ça s'arrête tout seul une fois l'une d'elles rejointe.
+- Une fenêtre vous prévient quand un recruteur de l'une de ces guildes devient disponible, et de nouveau quand il sort d'un donjon : chuchotez-lui, et vous arrangez le reste ensemble, invitation comprise. Les recruteurs n'ont pas de fenêtre : ils voient qui cherche dans une liste en haut de la page, avec **Chuchoter**.
 - Cette fenêtre n'apparaît jamais en combat (ni en donjon avec **Silencieux en donjon, en raid et en combat**), et une seule à la fois. Rien n'est écrit dans le chat.
 
 ### Carte du monde
