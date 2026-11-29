@@ -4402,6 +4402,43 @@ local function NewChoice(parent, width, choices, get, set, tooltip)
     return dd
 end
 
+-- A slider of the game's look, from lo to hi in steps of step, its value shown at its right as
+-- text(v). set(v) is called when the player moves it; s:SetTo(v) shows a value without calling it.
+-- (On ns, not a local: this file is close to Lua's 200 locals.)
+function ns.NewSlider(parent, width, lo, hi, step, set, text)
+    local s = CreateFrame("Slider", nil, parent, "BackdropTemplate")
+    s:SetOrientation("HORIZONTAL")
+    s:SetSize(width, 16)
+    s:SetMinMaxValues(lo, hi)
+    s:SetValueStep(step)
+    if s.SetObeyStepOnDrag then s:SetObeyStepOnDrag(true) end
+    if s.SetBackdrop then
+        s:SetBackdrop({ bgFile = "Interface\\Buttons\\UI-SliderBar-Background",
+            edgeFile = "Interface\\Buttons\\UI-SliderBar-Border", tile = true, tileSize = 8, edgeSize = 8,
+            insets = { left = 3, right = 3, top = 6, bottom = 6 } })
+    end
+    s:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
+    s.value = s:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    s.value:SetPoint("LEFT", s, "RIGHT", 8, 0)
+    local function Round(v) return math.floor(v / step + 0.5) * step end
+    s:SetScript("OnValueChanged", function(self, v)
+        v = Round(v)
+        self.value:SetText(text and text(v) or tostring(v))
+        if not self.setting and v ~= self.last then
+            self.last = v
+            set(v)
+        end
+    end)
+    function s:SetTo(v)
+        self.setting = true
+        self.last = Round(v)
+        self:SetValue(v)
+        self.value:SetText(text and text(self.last) or tostring(self.last))
+        self.setting = false
+    end
+    return s
+end
+
 local function WithTooltip(widget, lines)
     widget:SetScript("OnEnter", function(self) ShowTooltip(self, lines) end)
     widget:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -4721,6 +4758,13 @@ local function BuildOptionsPanel()
     WithTooltip(mapAllies.buttonCheck, { L["Button on the game's map"],
         L["A lynx button in the corner of the world map: click it to choose who shows."],
         L["Not with OpenMap: its menu has these switches, and a star puts them on its map."] })
+    rowY = Row(L["Dot size"])
+    mapAllies.dotSize = ns.NewSlider(c, 160, 0.8, 2, 0.1, function(v) ns.AllyMap:SetDotScale(v) end,
+        function(v) return format("%d %%", math.floor(v * 100 + 0.5)) end)
+    mapAllies.dotSize:SetPoint("TOPLEFT", CONTROL_X, rowY - 4)
+    WithTooltip(mapAllies.dotSize, { L["Dot size"],
+        L["The guild and allied dots on the map, and the gold ring round your group's members: 80 % to 200 %. The ring stays as thick, in proportion."],
+        L["Flash my group (5 s): the lynx tab's menu on the game's map, or OpenMap's menu."] })
     EndSection()
 
     -- Shared guild chat: always on. The lynx and tag options, and (only while GuildUnion is
@@ -4840,6 +4884,7 @@ local function BuildOptionsPanel()
         mapGuild:SetChecked(ns.db.allyMap.showGuild)
         mapAllies:SetChecked(ns.db.allyMap.showAllies)
         mapAllies.buttonCheck:SetChecked(ns.db.allyMap.button ~= false)
+        mapAllies.dotSize:SetTo(ns.AllyMap:GetDotScale())
         local omState = ns.AllyMap:OpenMapState()
         if omState == "on" then
             openMapState:SetText("|TInterface\\RaidFrame\\ReadyCheck-Ready:14:14|t |cff20ff20" .. L["Detected, on"] .. "|r")

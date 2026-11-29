@@ -1258,6 +1258,15 @@ if GetLocale() == "frFR" then
     L["/taverne recipes find <text> | ask <id or text> | share on|off | help on|off | save | sweep"] = "/taverne recipes find <texte> | ask <numéro ou texte> | share on|off | help on|off | save | sweep"
     L["Profession recipes are now shared: when someone in your guild or an allied guild asks who can make a recipe, La Taverne answers for your characters that know it, your alts in the guild or an allied guild too. To stop: the Professions tab, Share my recipes."] = "Les recettes de métier sont maintenant partagées : quand quelqu'un de votre guilde ou d'une guilde alliée demande qui peut fabriquer une recette, La Taverne répond pour vos personnages qui la connaissent, vos alts de la guilde ou d'une guilde alliée aussi. Pour arrêter : l'onglet Métiers, Partager mes recettes."
 
+    -- Map: my group and the dots' size (AllyMap.lua, Options)
+    L["In your group"] = "Dans votre groupe"
+    L["Flash my group (5 s)"] = "Faire clignoter mon groupe (5 s)"
+    L["You're not in a group."] = "Vous n'êtes pas dans un groupe."
+    L["Open the world map first."] = "Ouvrez d'abord la carte du monde."
+    L["Dot size"] = "Taille des points"
+    L["The guild and allied dots on the map, and the gold ring round your group's members: 80 % to 200 %. The ring stays as thick, in proportion."] = "Les points de la guilde et des alliés sur la carte, et l'anneau doré autour des membres de votre groupe : de 80 % à 200 %. L'anneau garde la même épaisseur, en proportion."
+    L["Flash my group (5 s): the lynx tab's menu on the game's map, or OpenMap's menu."] = "Faire clignoter mon groupe (5 s) : le menu de l'onglet lynx sur la carte du jeu, ou le menu d'OpenMap."
+
     -- Recruiting (Recruit.lua, RecruitPage.lua)
     L["Recruiting"] = "Recrutement"
     L["OK"] = "OK"
