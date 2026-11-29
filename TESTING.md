@@ -27,6 +27,19 @@ To start the vouching tests from a clean slate (keeps every setting):
       (job rows, the badge, the counts) show, Copy report opens the text over the window.
       `/taverne relay` opens the page without Advanced mode.
 - [ ] Minimap button's tooltip: each guild's relay line shows both jobs (chat and map).
+- [ ] Recruiting, first: `/dump CanGuildInvite, GuildInvite, C_GuildInfo and C_GuildInfo.Invite`
+      on a character who may invite (one of them must exist, or nobody can recruit or invite).
+- [ ] Recruiting, a character who may invite: at a real login (full restart), the question "Are
+      you available to recruit for ... [TAG]?" shows about 15 s in; Yes ticks Available to
+      recruit, `/reload` keeps it (no question), a logout ends it. Don't ask again: no question at
+      the next login, until ticked by hand.
+- [ ] Recruiting tab: fits in the side bar (bottom tabs too); the green dot while a flag is on,
+      the tooltip's lines.
+- [ ] Map, in a group (outside instances): the gold ring on the game's map; the round flash
+      button in the bottom left corner (only while in a group, clear of OpenMap's own controls
+      on its map), the dots beat for 5 s; the lynx tab's menu Flash item and `/taverne map flash`.
+- [ ] Map in a fight: open the world map during a fight with dots on it (guild, allies, group):
+      `/taverne errors` shows no new ADDON_ACTION_BLOCKED (SetPassThroughButtons).
 
 ## 2. Alone: useful, not urgent
 - [ ] Probe: `/taverne probe roster` with the guild window's "show offline members" box unticked
@@ -59,6 +72,17 @@ passed: see "Done").
       with one chat line saying why, and a hidden-message count on their Alliance page row.
 - [ ] Vouching: auto-invite in "Right away" mode: an allied player not checked yet (or disputed)
       is queued for a click, not invited.
+- [ ] Recruiting across two guilds (PC A in one guild, PC B in an allied one): B looks for a
+      recruiter of A's guild; A ticks Available to recruit: B gets the popup ("... is recruiting
+      for ... [TAG] now"), Whisper opens the chat on A. A sees B in its list (no popup), Whisper
+      and Invite to guild work (Invite refused while B is still in a guild). A enters a dungeon:
+      B's list says "in a dungeon"; A leaves it: B gets the popup again. A third guild's PC sees
+      nothing of B's request.
+- [ ] Recruiting, own guild (two PCs in the same guild): B looks for a recruiter of their own
+      guild; A (may invite) ticks Available to recruit: B gets the popup, A sees B in its list
+      without an Invite button, B's request doesn't end by itself.
+- [ ] Recruiting popups: two recruiters turning on within a few seconds: one popup naming both,
+      or the second after the first is closed, never one replacing the other unread.
 
 ## 4. With a second player: later
 - [ ] Map job, dots: on the allied side, a relayed dot's tooltip says "Shares through OpenMap · passed on by ...", it
@@ -73,6 +97,10 @@ passed: see "Done").
       guild: do the lines match (in English and French clients)?
 
 ## Done
+- 2026-11-28: map, in a group: the gold ring round each member's dot shows on OpenMap's map, at
+  its fixed size (22, a 16 dot inside).
+- 2026-11-28: Recruiting tab, alone: the guild list shows every guild of the alliance with its
+  tag, in the Guild Info's order, your own guild too.
 - 2026-11-22: guild relay across two real guilds, one relay each side ([NDQ] and [NDQA]): 12
   relayed lines and 176 relayed map positions received from the other guild, none refused; each
   side sees the other relay's figures from its beacon ("last minute", budget, throttled); players
