@@ -107,10 +107,15 @@ function Recruit:GetJoin()
     return type(j) == "table" and type(j.to) == "string" and j or nil
 end
 
--- My candidacy is going out: the guild I want is still allied, and isn't mine.
+-- A guild I can look for a recruiter of: one of the alliance, mine included.
+local function InAlliance(name)
+    return ns.Alliance:IsActive() and (ns.Alliance:IsAllied(name) or ns.Guild:IsMyGuild(name)) and true or false
+end
+
+-- My request is going out: the guild is still one of the alliance.
 function Recruit:IsJoinSent()
     local j = self:GetJoin()
-    return j ~= nil and ns.Alliance:IsAllied(j.to) and not ns.Guild:IsMyGuild(j.to)
+    return j ~= nil and InAlliance(j.to)
 end
 
 local broadcastPending = false
@@ -120,19 +125,33 @@ function Recruit:Broadcast()
     C_Timer.After(1, function()
         broadcastPending = false
         local active = ns.Alliance:IsActive()
+        -- A recruiter: to the allied guilds and to my own guild (its members look for one too).
         if self:IsRecruiting() and active then
-            ns.Comm:SendAlly("RCT", ClassLevel({ inst = InDungeon() and 1 or nil }))
+            local p = { inst = InDungeon() and 1 or nil }
+            ns.Comm:SendAlly("RCT", ClassLevel(p))
+            ns.Comm:Send("RCT", ClassLevel({ inst = p.inst }))
             sentRct = true
         elseif sentRct then
             if active then ns.Comm:SendAlly("RCT_OFF", {}) end
+            ns.Comm:Send("RCT_OFF", {})
             sentRct = false
         end
+        -- Looking for a recruiter: of my own guild on the guild channel, of another one on the
+        -- alliance's.
         if self:IsJoinSent() and active then
             local j = self:GetJoin()
-            ns.Comm:SendAlly("JOIN", ClassLevel({ to = j.to, note = j.note ~= "" and j.note or nil }))
-            sentJoin = true
+            local p = ClassLevel({ to = j.to, note = j.note ~= "" and j.note or nil })
+            if ns.Guild:IsMyGuild(j.to) then
+                ns.Comm:Send("JOIN", p)
+                if sentJoin == "ally" then ns.Comm:SendAlly("JOIN_OFF", {}) end
+                sentJoin = "guild"
+            else
+                ns.Comm:SendAlly("JOIN", p)
+                if sentJoin == "guild" then ns.Comm:Send("JOIN_OFF", {}) end
+                sentJoin = "ally"
+            end
         elseif sentJoin then
-            if active then ns.Comm:SendAlly("JOIN_OFF", {}) end
+            if sentJoin == "guild" then ns.Comm:Send("JOIN_OFF", {}) elseif active then ns.Comm:SendAlly("JOIN_OFF", {}) end
             sentJoin = false
         end
     end)
@@ -161,9 +180,11 @@ end
 -- Returns ok, error text.
 function Recruit:SetJoin(to, note, keep)
     if not ns.Alliance:IsActive() then return false, L["Recruiting needs a Guild Alliance."] end
-    if type(to) ~= "string" or not ns.Alliance:IsAllied(to) then return false, L["Pick a guild of the alliance first."] end
+    if type(to) ~= "string" or not InAlliance(to) then return false, L["Pick a guild of the alliance first."] end
     local old = self:GetJoin()
-    Store().join = { to = to, note = (strtrim(note or ""):gsub("|", "")):sub(1, NOTE_MAX), keep = keep and true or nil }
+    -- from: my guild when I asked (my own guild's recruiters: it doesn't end on being in it).
+    Store().join = { to = to, note = (strtrim(note or ""):gsub("|", "")):sub(1, NOTE_MAX), keep = keep and true or nil,
+        from = ns.Guild:GetName() }
     self:Broadcast()
     -- Recruiters of that guild already available: told at once.
     if not old or old.to ~= to then
@@ -285,17 +306,16 @@ local function ShowCandidate()
         local e = candidates[key]
         if e and Recruit:IsRecruiting() then
             announced[key] = GetTime()
-            local text = format(L["%s would like to join %s."], Tagged(e), GuildLabel(ns.Guild:GetName()))
+            -- A guildmate looks for one of our recruiters (they arrange the rest): no invitation.
+            local text = e.mine and format(L["%s, of your guild, is looking for a recruiter."], e.name)
+                or format(L["%s would like to join %s."], Tagged(e), GuildLabel(ns.Guild:GetName()))
             if e.note then text = text .. "\n|cffffffff" .. e.note .. "|r" end
-            ns.ConfirmDialog({
-                kind = "recruitCandidate",
-                text = text,
-                buttons = {
-                    { text = L["Whisper"], onClick = function() Recruit.Whisper(e.name) ShowPending() end },
-                    { text = L["Invite to guild"], onClick = function() Recruit.Invite(e.name) ShowPending() end },
-                    { text = L["Later"], onClick = function() ShowPending() end },
-                },
-            })
+            local buttons = { { text = L["Whisper"], onClick = function() Recruit.Whisper(e.name) ShowPending() end } }
+            if not e.mine then
+                buttons[#buttons + 1] = { text = L["Invite to guild"], onClick = function() Recruit.Invite(e.name) ShowPending() end }
+            end
+            buttons[#buttons + 1] = { text = L["Later"], onClick = function() ShowPending() end }
+            ns.ConfirmDialog({ kind = "recruitCandidate", text = text, buttons = buttons })
             ns.Sound("notice")
             return true
         end
@@ -357,16 +377,25 @@ local function Looks(e, p)
     e.level = tonumber(p.level)
 end
 
-ns.Comm:OnAlly("RCT", function(sender, p, isSelf)
+-- The sender's guild: the alliance channel says it; the guild channel is my own guild's.
+local function SenderGuild(p, scope)
+    if scope == "guild" then return ns.Guild:GetName() end
     local guild = GuildOf(p)
-    if isSelf or not guild or ns.Guild:IsMyGuild(guild) then return end
+    -- (my own guild's members are heard on the guild channel)
+    if not guild or ns.Guild:IsMyGuild(guild) then return nil end
+    return guild
+end
+
+local function OnRecruiter(sender, p, isSelf, scope)
+    local guild = SenderGuild(p, scope)
+    if isSelf or not guild then return end
     local key = ns.NameKey(sender)
     local old = recruiters[key]
     local e = { key = key, name = sender, guild = guild, tag = ns.Alliance:GetTag(guild), inst = p.inst and true or nil,
         seen = GetServerTime() }
     Looks(e, p)
     recruiters[key] = e
-    -- The guild I'd like to join: a recruiter who just became available, or came out of a dungeon.
+    -- The guild I look for a recruiter of: one who just became available, or came out of a dungeon.
     local j = Recruit:GetJoin()
     if j and strtrim(guild):lower() == strtrim(j.to):lower() then
         if not old then
@@ -377,9 +406,9 @@ ns.Comm:OnAlly("RCT", function(sender, p, isSelf)
         end
     end
     if not old or (old.inst or false) ~= (e.inst or false) then Changed() end
-end)
+end
 
-ns.Comm:OnAlly("RCT_OFF", function(sender, _, isSelf)
+local function OnRecruiterOff(sender, _, isSelf)
     if isSelf then return end
     local key = ns.NameKey(sender)
     if recruiters[key] then
@@ -387,13 +416,13 @@ ns.Comm:OnAlly("RCT_OFF", function(sender, _, isSelf)
         pending.found[key] = nil
         Changed()
     end
-end)
+end
 
-ns.Comm:OnAlly("JOIN", function(sender, p, isSelf)
-    local guild = GuildOf(p)
-    if isSelf or not guild or ns.Guild:IsMyGuild(guild) then return end
+local function OnCandidate(sender, p, isSelf, scope)
+    local guild = SenderGuild(p, scope)
+    if isSelf or not guild then return end
     local key = ns.NameKey(sender)
-    -- Only for my guild: anyone else's candidacy isn't kept, nor shown.
+    -- Only for my guild: anyone else's request isn't kept, nor shown.
     if type(p.to) ~= "string" or not ns.Guild:IsMyGuild(p.to) then
         if candidates[key] then
             candidates[key] = nil
@@ -403,14 +432,14 @@ ns.Comm:OnAlly("JOIN", function(sender, p, isSelf)
     end
     local old = candidates[key]
     local e = { key = key, name = sender, guild = guild, tag = ns.Alliance:GetTag(guild), to = p.to, note = Note(p),
-        seen = GetServerTime() }
+        mine = scope == "guild" or nil, seen = GetServerTime() }
     Looks(e, p)
     candidates[key] = e
     if not old and Recruit:IsRecruiting() then Recruit.Announce("candidate", e) end
     if not old or old.note ~= e.note then Changed() end
-end)
+end
 
-ns.Comm:OnAlly("JOIN_OFF", function(sender, _, isSelf)
+local function OnCandidateOff(sender, _, isSelf)
     if isSelf then return end
     local key = ns.NameKey(sender)
     if candidates[key] then
@@ -418,7 +447,12 @@ ns.Comm:OnAlly("JOIN_OFF", function(sender, _, isSelf)
         pending.candidate[key] = nil
         Changed()
     end
-end)
+end
+
+for msgType, fn in pairs({ RCT = OnRecruiter, RCT_OFF = OnRecruiterOff, JOIN = OnCandidate, JOIN_OFF = OnCandidateOff }) do
+    ns.Comm:On(msgType, function(sender, p, isSelf) fn(sender, p, isSelf, "guild") end)
+    ns.Comm:OnAlly(msgType, function(sender, p, isSelf) fn(sender, p, isSelf, "ally") end)
+end
 
 -- Timers and events -------------------------------------------------------------------------
 
@@ -443,10 +477,12 @@ local function Tick()
     ShowPending()
 end
 
--- In the guild I wanted: done.
+-- In the guild I wanted: done (not when it was already mine when I asked: my own guild's
+-- recruiters).
 local function CheckJoined()
     local j = Recruit:GetJoin()
-    if j and ns.Guild:IsMyGuild(j.to) then
+    local already = j and type(j.from) == "string" and strtrim(j.from):lower() == strtrim(j.to):lower()
+    if j and not already and ns.Guild:IsMyGuild(j.to) then
         Recruit:StopJoin(format(L["You're in %s now: you're no longer looking to join it."], GuildLabel(j.to)))
     end
 end

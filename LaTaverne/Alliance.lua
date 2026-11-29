@@ -138,8 +138,9 @@ function Alliance.Parse(text)
         if name then
             name, tag = strtrim(name), strtrim(tag)
             if name ~= "" and tag ~= "" and not result.guilds[name:lower()] then
-                result.guilds[name:lower()] = { name = name, tag = tag }
                 result.count = result.count + 1
+                -- (order: its place among the LT:g lines, for lists that keep the officers' order)
+                result.guilds[name:lower()] = { name = name, tag = tag, order = result.count }
             end
         else
             local key = line:match("^[Ll][Tt]:[Kk]:(%w+)$")
@@ -337,6 +338,19 @@ function Alliance:GetGuilds()
     local list = {}
     for _, entry in pairs(config.guilds) do list[#list + 1] = entry end
     table.sort(list, function(a, b) return a.name < b.name end)
+    return list
+end
+
+-- The guilds in the Guild Info's order (its LT:g lines), not by name. A setup saved by an older
+-- version has no order: by name then.
+function Alliance:GetGuildsInOrder()
+    local list = {}
+    for _, entry in pairs(config.guilds) do list[#list + 1] = entry end
+    table.sort(list, function(a, b)
+        local oa, ob = tonumber(a.order) or math.huge, tonumber(b.order) or math.huge
+        if oa ~= ob then return oa < ob end
+        return a.name < b.name
+    end)
     return list
 end
 

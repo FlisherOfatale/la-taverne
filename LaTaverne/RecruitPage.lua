@@ -47,6 +47,7 @@ local function InitCandidate(row, e)
         row.whisper:SetScript("OnClick", function(self) ns.Recruit.Whisper(self:GetParent().entry.name) end)
     end
     row.entry = e
+    row.invite:SetShown(not e.mine) -- (a guildmate: already in the guild)
     row.name:SetText(Who(e) .. (e.level and ("  |cff808080" .. format(L["Level %d"], e.level) .. "|r") or ""))
     row.note:SetText(e.note or ("|cff808080" .. L["No note."] .. "|r"))
 end
@@ -102,16 +103,21 @@ local function Fill()
     -- Right: looking to join.
     local j = R:GetJoin()
     if j then draftTo = j.to end
-    if draftTo and not ns.Alliance:IsAllied(draftTo) then draftTo = nil end
+    if draftTo and not (ns.Alliance:IsAllied(draftTo) or ns.Guild:IsMyGuild(draftTo)) then draftTo = nil end
     p.pick:GenerateMenu()
     if j and not p.note:HasFocus() then p.note:SetText(j.note or "") end
     if j then p.keep:SetChecked(j.keep == true) end
     p.start:SetText(j and L["Stop"] or L["Start"])
     p.start:SetEnabled(j ~= nil or draftTo ~= nil)
     if j then
-        p.joinState:SetText(R:IsJoinSent()
-            and format(L["Looking to join %s: its recruiters see you, and you're told when one is available."], ns.Recruit.GuildLabel(j.to))
-            or format(L["%s isn't an allied guild anymore: nothing is sent."], ns.Recruit.GuildLabel(j.to)))
+        local label = ns.Recruit.GuildLabel(j.to)
+        if not R:IsJoinSent() then
+            p.joinState:SetText(format(L["%s isn't an allied guild anymore: nothing is sent."], label))
+        elseif ns.Guild:IsMyGuild(j.to) then
+            p.joinState:SetText(format(L["Looking for a recruiter of %s: they see you, and you're told when one is available."], label))
+        else
+            p.joinState:SetText(format(L["Looking to join %s: its recruiters see you, and you're told when one is available."], label))
+        end
     else
         p.joinState:SetText("")
     end
@@ -158,13 +164,13 @@ function ns.BuildRecruitPanel()
 
     local joinTitle = K.NewLabel(right, L["Looking to join a guild"], "GameFontNormal")
     joinTitle:SetPoint("TOPLEFT", 4, -4)
-    -- Every guild of the alliance; mine greyed (nobody applies to their own guild).
+    -- Every guild of the alliance in the Guild Info's order, mine too (its own recruiters).
     p.pick = ns.NewDropdown(right)
     p.pick:SetWidth(200)
     p.pick:SetupMenu(function(_, root)
-        for _, g in ipairs(ns.Alliance:GetGuilds()) do
+        for _, g in ipairs(ns.Alliance:GetGuildsInOrder()) do
             local mine = ns.Guild:IsMyGuild(g.name)
-            local item = root:CreateRadio(ns.Recruit.GuildLabel(g.name) .. (mine and (" " .. L["(your guild)"]) or ""),
+            root:CreateRadio(ns.Recruit.GuildLabel(g.name) .. (mine and (" " .. L["(your guild)"]) or ""),
                 function() return draftTo == g.name end,
                 function()
                     draftTo = g.name
@@ -173,7 +179,6 @@ function ns.BuildRecruitPanel()
                     if j and j.to ~= g.name then ns.Recruit:SetJoin(g.name, panel.note:GetText(), panel.keep:GetChecked()) end
                     Fill()
                 end)
-            if mine then item:SetEnabled(false) end
         end
     end)
     p.pick:SetDefaultText(L["Pick a guild"])

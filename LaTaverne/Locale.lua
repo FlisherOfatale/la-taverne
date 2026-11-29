@@ -1283,6 +1283,8 @@ if GetLocale() == "frFR" then
     L["%s is recruiting for %s now."] = "%s recrute pour %s en ce moment."
     L["Recruiting for %s now: %s."] = "Recrutent pour %s en ce moment : %s."
     L["%s would like to join %s."] = "%s aimerait rejoindre %s."
+    L["%s, of your guild, is looking for a recruiter."] = "%s, de votre guilde, cherche un recruteur."
+    L["Looking for a recruiter of %s: they see you, and you're told when one is available."] = "Vous cherchez un recruteur de %s : ils vous voient, et vous êtes prévenu quand l'un d'eux est disponible."
     L["You're in %s now: you're no longer looking to join it."] = "Vous êtes maintenant dans %s : vous ne cherchez plus à la rejoindre."
     L["You're no longer looking to join a guild."] = "Vous ne cherchez plus à rejoindre une guilde."
     L["Move a character from one guild of the alliance to another, without waiting for a recruiter by luck."] = "Passez un personnage d'une guilde de l'alliance à une autre, sans attendre de croiser un recruteur par chance."
