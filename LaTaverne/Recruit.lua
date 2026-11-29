@@ -333,8 +333,7 @@ local function AskAtLogin()
     ns.ConfirmDialog({
         kind = "recruitAsk",
         text = format(L["Are you available to recruit for %s this session?"], GuildLabel(ns.Guild:GetName()))
-            .. "
-|cff808080" .. L["Those looking for a recruiter of your guild see you, and whisper you."] .. "|r",
+            .. "\n|cff808080" .. L["Those looking for a recruiter of your guild see you, and whisper you."] .. "|r",
         buttons = {
             { text = L["Yes"], onClick = function() Recruit:SetRecruiting(true) end },
             { text = L["No"] },
