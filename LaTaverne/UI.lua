@@ -129,6 +129,14 @@ local function DungeonTitle(l)
     local sizeText = size ~= 5 and (" |cffffd100(" .. size .. ")|r") or ""
     local range = ns.DungeonRange(ns.DungeonByKey(l.dungeon))
     local state = StateTag(l)
+    if ns.Groups:IsActivity(l) then
+        -- An activity: its type's icon in front, its zone in place of a level range.
+        local zone = ns.Groups:ZoneName(l)
+        return ns.ActivityIcon(l.dungeon) .. " " .. ns.Groups:Title(l) .. sizeText
+            .. (zone and ("  |cffbfbfbf" .. zone .. "|r") or "")
+            .. "  |cff808080" .. Ago(l.created) .. "|r"
+            .. (state ~= "" and ("  " .. state) or "")
+    end
     return ns.Groups:Title(l) .. sizeText .. (range ~= "" and (" " .. range) or "")
         .. "  |cff808080" .. Ago(l.created) .. "|r"
         .. (state ~= "" and ("  " .. state) or "")
@@ -679,21 +687,41 @@ end
 -- of that role the group has, out of how many it looks for (the arrows change the second one).
 -- Fixed widths, so every role starts at the same place.
 local MIX_X, MIX_STEP, MIX_ICON, MIX_COUNT = 140, 140, 30, 44
-local function NewMixRow(parent, onStep)
+-- Each line of the row is MIX_LINE high. With the size (activities), it's alone on the first
+-- line and the roles go on a second one, under the same label.
+local MIX_LINE = 34
+local function MixLine(line) return -MIX_LINE / 2 - (line - 1) * MIX_LINE end
+local MIN_SIZE, MAX_SIZE = 2, 40
+
+-- The mix for a new size: tanks and healers kept, DPS the rest. When they don't fit, healers
+-- go first, then tanks.
+local function ResizeMix(values, size)
+    local v = { TANK = values.TANK or 0, HEALER = values.HEALER or 0 }
+    while v.TANK + v.HEALER > size do
+        if v.HEALER > 0 then v.HEALER = v.HEALER - 1 else v.TANK = v.TANK - 1 end
+    end
+    v.DAMAGER = size - v.TANK - v.HEALER
+    return v
+end
+
+-- onSize(size): when given, a size control (arrows, a box, the mouse wheel) can show first in
+-- the row (row:ShowSize).
+local function NewMixRow(parent, onStep, onSize)
     local row = CreateFrame("Frame", nil, parent)
-    row:SetHeight(34)
+    row:SetHeight(MIX_LINE)
     local label = NewLabel(row, L["Looking for"])
-    label:SetPoint("LEFT", 8, 0)
+    label:SetPoint("LEFT", row, "TOPLEFT", 8, MixLine(1))
     local info = NewInfoIcon(row, { L["Looking for"],
         L["For each role: how many the group has / how many it looks for. Green: complete, orange: still missing."],
         L["Tank and healer: the arrows change how many the group looks for, DPS takes the rest. None is fine (for example no healer, 4 DPS)."],
-        L["Default: 1 tank, 1 healer, 3 DPS (2, 2, 6 for 10 players)."] })
+        L["DPS has no arrows: it's what's left of the size after tanks and healers."],
+        L["Recommended roles: 1 tank, 1 healer, 3 DPS; from 10 players, 2 tanks and 2 healers; from 20, 2 tanks and 5 healers; at 40, 2 tanks and 8 healers. DPS for the rest."] })
     info:SetPoint("LEFT", label, "RIGHT", 4, 0)
     row.parts = {}
     for i, role in ipairs(ns.Groups.ROLES) do
         local part = CreateFrame("Frame", nil, row)
         part:SetSize(MIX_STEP - 8, 34)
-        part:SetPoint("LEFT", MIX_X + (i - 1) * MIX_STEP, 0)
+        part:SetPoint("LEFT", row, "TOPLEFT", MIX_X + (i - 1) * MIX_STEP, MixLine(1))
         part.icon = part:CreateTexture(nil, "ARTWORK")
         part.icon:SetSize(MIX_ICON, MIX_ICON)
         part.icon:SetPoint("LEFT", 0, 0)
@@ -719,15 +747,98 @@ local function NewMixRow(parent, onStep)
         end)
         row.parts[role] = part
     end
-    row.default = NewButton(row, L["Default"], 90, 20)
-    row.default:SetPoint("LEFT", MIX_X + 3 * MIX_STEP, 0)
+    row.default = NewButton(row, L["Recommended roles"], 150, 20)
+    row.default:SetPoint("LEFT", row, "TOPLEFT", MIX_X + 3 * MIX_STEP, MixLine(1))
     row.default:SetScript("OnClick", function() onStep(nil) end)
+
+    -- Size: "Size < 5 > (raid)". Arrows +-1 (Shift: +-5), the wheel over the box +-1, or typed
+    -- (kept between 2 and 40; anything else goes back to the last good size).
+    if onSize then
+        local sp = CreateFrame("Frame", nil, row)
+        sp:SetSize(MIX_STEP * 2, MIX_LINE)
+        sp:SetPoint("LEFT", row, "TOPLEFT", MIX_X, MixLine(1))
+        sp.label = NewLabel(sp, L["Size"])
+        sp.label:SetPoint("LEFT", 0, 0)
+        sp.minus = ArrowButton(sp, "Prev")
+        sp.minus:SetPoint("LEFT", sp.label, "RIGHT", 4, 0)
+        sp.box = CreateFrame("EditBox", nil, sp, "InputBoxTemplate")
+        sp.box:SetSize(30, 22)
+        sp.box:SetPoint("LEFT", sp.minus, "RIGHT", 6, 0)
+        sp.box:SetAutoFocus(false)
+        sp.box:SetNumeric(true)
+        sp.box:SetMaxLetters(2)
+        sp.box:SetJustifyH("CENTER")
+        sp.box:SetFontObject("GameFontHighlightLarge")
+        sp.plus = ArrowButton(sp, "Next")
+        sp.plus:SetPoint("LEFT", sp.box, "RIGHT", 2, 0)
+        sp.raid = NewLabel(sp, "(" .. L["raid"] .. ")", "GameFontDisableSmall")
+        sp.raid:SetPoint("LEFT", sp.plus, "RIGHT", 4, 0)
+        local function Set(n)
+            n = math.max(MIN_SIZE, math.min(MAX_SIZE, n))
+            sp.box:SetText(tostring(n))
+            if n ~= row.size then onSize(n) end
+        end
+        local function Step(delta)
+            sp.box:ClearFocus()
+            Set((row.size or 5) + delta * (IsShiftKeyDown() and 5 or 1))
+        end
+        sp.minus:SetScript("OnClick", function() Step(-1) end)
+        sp.plus:SetScript("OnClick", function() Step(1) end)
+        sp.box:EnableMouseWheel(true)
+        sp.box:SetScript("OnMouseWheel", function(_, delta) Step(delta > 0 and 1 or -1) end)
+        -- Typed: taken when the box is left (Enter, Tab, a click elsewhere).
+        local function Commit()
+            local n = tonumber(sp.box:GetText() or "")
+            if n then Set(n) else sp.box:SetText(tostring(row.size or 5)) end
+        end
+        sp.box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+        sp.box:SetScript("OnTabPressed", function(self) self:ClearFocus() end)
+        sp.box:SetScript("OnEscapePressed", function(self)
+            self:SetText(tostring(row.size or 5))
+            self:ClearFocus()
+        end)
+        sp.box:SetScript("OnEditFocusLost", Commit)
+        sp.box:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+        local tip = { L["Size"], L["From 2 to 40. Shift-click: 5 at a time; the mouse wheel over the number works too. Above 5, the party becomes a raid."] }
+        for _, w in ipairs({ sp.minus, sp.plus, sp.box }) do
+            w:SetScript("OnEnter", function(self) ShowTooltip(self, tip) end)
+            w:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        end
+        sp:Hide()
+        row.sizePart = sp
+    end
+
+    -- With the size on its own first line, or not: which line the roles and Default go on, and
+    -- the row's height (two lines with the size).
+    function row:ShowSize(on)
+        on = on and self.sizePart ~= nil
+        if self.sizeShown == on then return end
+        self.sizeShown = on
+        if self.sizePart then self.sizePart:SetShown(on) end
+        local y = MixLine(on and 2 or 1)
+        for i, role in ipairs(ns.Groups.ROLES) do
+            local part = self.parts[role]
+            part:ClearAllPoints()
+            part:SetPoint("LEFT", self, "TOPLEFT", MIX_X + (i - 1) * MIX_STEP, y)
+        end
+        self.default:ClearAllPoints()
+        self.default:SetPoint("LEFT", self, "TOPLEFT", MIX_X + 3 * MIX_STEP, y)
+        self:SetHeight(on and 2 * MIX_LINE or MIX_LINE)
+    end
 
     -- values: the mix; size: the group size; missing: [role] = still missing.
     -- Each role reads "have/wanted": grey when the group wants none, green when complete,
     -- orange while some are missing.
     function row:SetMix(values, size, missing)
         self.values = values
+        self.size = size
+        local sp = self.sizePart
+        if sp and sp:IsShown() then
+            if not sp.box:HasFocus() then sp.box:SetText(tostring(size)) end
+            sp.minus:SetEnabled(size > MIN_SIZE)
+            sp.plus:SetEnabled(size < MAX_SIZE)
+            sp.raid:SetShown(size > 5)
+        end
         for role, part in pairs(self.parts) do
             local n = values[role] or 0
             local m = (missing and missing[role]) or 0
@@ -825,18 +936,20 @@ local function NewDungeonHover(parent, fontString)
     return hit
 end
 
--- The dungeons I can pick (test dungeon in test mode, my faction's).
-local function PickableDungeons(withTest)
+-- The dungeons I can pick (test dungeon in test mode, my faction's). noActivities: without "Other
+-- (see note)", an activity type now (the create form, the group list's filter).
+local function PickableDungeons(withTest, noActivities)
     local out = {}
     for _, d in ipairs(ns.Dungeons) do
-        if ns.DungeonShown(d) and (withTest or not d.test) then out[#out + 1] = d end
+        if ns.DungeonShown(d) and (withTest or not d.test) and not (noActivities and d.activity) then out[#out + 1] = d end
     end
     return out
 end
 
 -- The popup list, shared by every picker: opens under its button, one line per dungeon.
 -- opts: multi (checkboxes, stays open) or not (pick one, closes); isSelected(key); onPick(key);
--- clearText (multi: a first line that unticks everything, via onClear).
+-- clearText (a first line that unticks everything, via onClear; single choice: ticked while
+-- nothing is chosen, selected() == nil).
 local PICK_ROW, PICK_ROWS = 24, 14
 local picker
 local function BuildPicker()
@@ -872,10 +985,14 @@ local function BuildPicker()
         local opts = f.opts
         row.dungeon = item.dungeon
         if item.clear then
-            row.check:Hide()
+            row.check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+            row.check:SetShown(not opts.multi and opts.selected and opts.selected() == nil or false)
             row.name:SetText(opts.clearText)
             row.range:SetText("")
-            row.onClick = function() opts.onClear() f:Refresh() end
+            row.onClick = function()
+                opts.onClear()
+                if opts.multi then f:Refresh() else f:Hide() end
+            end
             return
         end
         local d = item.dungeon
@@ -905,7 +1022,7 @@ local function BuildPicker()
     function f:Refresh()
         local items = {}
         if self.opts.clearText then items[1] = { clear = true } end
-        for _, d in ipairs(PickableDungeons(self.opts.withTest)) do items[#items + 1] = { dungeon = d } end
+        for _, d in ipairs(PickableDungeons(self.opts.withTest, self.opts.noActivities)) do items[#items + 1] = { dungeon = d } end
         self:SetHeight(math.min(#items, PICK_ROWS) * PICK_ROW + 12)
         SetListData(self.list, items)
         if self.owner and self.owner.Update then self.owner:Update() end
@@ -1053,6 +1170,170 @@ local function NewNameInput(parent, width, onPick)
     box:SetScript("OnEditFocusLost", function()
         -- Wait a moment so a click on a suggestion still counts.
         C_Timer.After(0.2, function() list:Hide() end)
+    end)
+    return box
+end
+
+-- Zone field: type part of a zone's name (case and accents don't matter), pick it in the list
+-- under it, by click, Up / Down then Enter (or Tab). First in the list: "No zone" and my zone.
+-- Only a zone of the list is taken: leaving the field with other text puts the last zone back,
+-- an empty field is no zone. get() returns the zone (uiMapID or nil), set(mapID or false).
+local ZONE_ROWS = 8
+local function NewZoneInput(parent, width, get, set)
+    local box = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
+    box:SetSize(width, 22)
+    box:SetAutoFocus(false)
+    box:SetMaxLetters(60)
+
+    local list = CreateFrame("Frame", nil, box, "BackdropTemplate")
+    list:SetFrameStrata("FULLSCREEN_DIALOG")
+    list:SetPoint("TOPLEFT", box, "BOTTOMLEFT", -6, 2)
+    list:SetWidth(width + 12)
+    list:SetBackdrop({
+        bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+        tile = true, tileSize = 16, edgeSize = 16,
+        insets = { left = 4, right = 4, top = 4, bottom = 4 },
+    })
+    list:SetBackdropColor(0.05, 0.05, 0.05, 0.97)
+    list:Hide()
+
+    local ROW_H = 20
+    local items = {}
+    local selected = 1
+    local picked = false -- a choice was just made: leaving the field keeps it
+
+    -- What the field shows when not typing: the zone with its range, or nothing.
+    function box:ShowChoice()
+        local id = get()
+        self:SetText(id and (ns.ZoneLabel(id) or "") or "")
+        self:SetCursorPosition(0)
+    end
+
+    local function Pick(item)
+        picked = true
+        list:Hide()
+        set(item.mapID or false)
+        box:ClearFocus()
+        box:ShowChoice()
+    end
+
+    local rows = {}
+    for i = 1, ZONE_ROWS do
+        local b = CreateFrame("Button", nil, list)
+        b:SetHeight(ROW_H)
+        b:SetPoint("TOPLEFT", 6, -6 - (i - 1) * ROW_H)
+        b:SetPoint("RIGHT", -6, 0)
+        b.range = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        b.range:SetPoint("RIGHT", -4, 0)
+        b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        b.text:SetPoint("LEFT", 4, 0)
+        b.text:SetPoint("RIGHT", b.range, "LEFT", -8, 0)
+        b.text:SetJustifyH("LEFT")
+        b.text:SetWordWrap(false)
+        b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+        b:SetScript("OnClick", function() if items[i] then Pick(items[i]) end end)
+        rows[i] = b
+    end
+
+    -- The list: "No zone", my zone (when it's in the zone table), then the zones whose name
+    -- contains what's typed. Right after the field gets focus (it shows the current choice): the
+    -- current zone right after those two, then the others; the current choice is highlighted.
+    local fixed = 1 -- how many fixed lines (1 or 2)
+    local function Update(untouched)
+        wipe(items)
+        items[1] = { mapID = nil, text = "|cffbfbfbf" .. L["No zone"] .. "|r", range = L["any level"] }
+        local mine = ns.MyZone()
+        if mine and ns.Zones[mine] and ns.ZoneName(mine) then
+            items[2] = { mapID = mine, text = format(L["My zone: %s"], ns.ZoneName(mine)), range = ns.ZoneRangeText(mine) or "" }
+        end
+        fixed = #items
+        local current = get()
+        local query = untouched and "" or ns.FoldText(strtrim(box:GetText() or ""))
+        local function Add(id, name)
+            items[#items + 1] = { mapID = id, text = name, range = ns.ZoneRangeText(id) or "" }
+        end
+        if untouched and current and current ~= mine and ns.ZoneName(current) then Add(current, ns.ZoneName(current)) end
+        for _, z in ipairs(untouched and ns.ZonesAhead(UnitLevel("player") or 1) or ns.ZoneList()) do
+            if #items >= ZONE_ROWS then break end
+            local already = untouched and (z.mapID == current or z.mapID == mine)
+            if not already and (query == "" or z.fold:find(query, 1, true)) then Add(z.mapID, z.name) end
+        end
+        if untouched then
+            selected = 1
+            for i, item in ipairs(items) do if current and item.mapID == current then selected = i break end end
+        elseif selected > #items then
+            selected = #items
+        end
+        for i, b in ipairs(rows) do
+            local item = items[i]
+            if item then
+                b.text:SetText(item.text)
+                b.range:SetText("|cffbfbfbf" .. (item.range or "") .. "|r")
+                b:Show()
+            else
+                b:Hide()
+            end
+            if i == selected and item then b:LockHighlight() else b:UnlockHighlight() end
+        end
+        list:SetHeight(12 + #items * ROW_H)
+        list:SetShown(box:HasFocus())
+    end
+
+    box:SetScript("OnEditFocusGained", function(self)
+        picked = false
+        self.untouched = true
+        Update(true)
+        self:HighlightText() -- typing replaces it
+    end)
+    box:SetScript("OnTextChanged", function(self, userInput)
+        if userInput then
+            self.untouched = false
+            selected = fixed + 1 -- the first zone found (or the last fixed line when none)
+            Update(false)
+        end
+    end)
+    box:SetScript("OnArrowPressed", function(_, key)
+        if not list:IsShown() or #items == 0 then return end
+        if key == "UP" then
+            selected = selected > 1 and selected - 1 or #items
+        elseif key == "DOWN" then
+            selected = selected < #items and selected + 1 or 1
+        else
+            return
+        end
+        -- Same list, the highlight moved.
+        for i, b in ipairs(rows) do if i == selected and items[i] then b:LockHighlight() else b:UnlockHighlight() end end
+    end)
+    box:SetScript("OnEnterPressed", function(self)
+        if list:IsShown() and items[selected] then Pick(items[selected]) else self:ClearFocus() end
+    end)
+    box:SetScript("OnTabPressed", function(self)
+        if list:IsShown() and items[selected] and not self.untouched then Pick(items[selected]) else self:ClearFocus() end
+    end)
+    box:SetScript("OnEscapePressed", function(self)
+        picked = true -- nothing changes
+        list:Hide()
+        self:ClearFocus()
+        self:ShowChoice()
+    end)
+    box:SetScript("OnEditFocusLost", function(self)
+        -- Wait a moment so a click on a suggestion still counts.
+        C_Timer.After(0.2, function()
+            list:Hide()
+            if picked then return end
+            -- Typed and left: empty is no zone, a zone's exact name is that zone, anything else
+            -- puts the last zone back.
+            local text = ns.FoldText(strtrim(self:GetText() or ""))
+            if text == "" then
+                set(false)
+            else
+                for _, z in ipairs(ns.ZoneList()) do
+                    if z.fold == text or ns.FoldText(ns.ZoneLabel(z.mapID)) == text then set(z.mapID) break end
+                end
+            end
+            self:ShowChoice()
+        end)
     end)
     return box
 end
@@ -1686,6 +1967,7 @@ local function NewRadio(parent, text, onClick)
     label:SetText(text)
     b:SetHitRectInsets(0, -(label:GetStringWidth() + 6), 0, 0)
     b:SetScript("OnClick", onClick)
+    b.label = label
     return b
 end
 
@@ -1927,6 +2209,44 @@ local function GroupsHome()
     return InFinderGroup() and "mygroup" or "browse"
 end
 
+local function WithTooltip(widget, lines)
+    widget:SetScript("OnEnter", function(self) ShowTooltip(self, lines) end)
+    widget:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    return widget
+end
+
+-- A row of buttons that work as one switch: the chosen one stays lit. choices: { text, value };
+-- get() returns the chosen value, set(value) picks one.
+local function NewSwitch(parent, width, choices, get, set)
+    local s = CreateFrame("Frame", nil, parent)
+    s:SetSize(width * #choices, 22)
+    s.buttons = {}
+    for i, choice in ipairs(choices) do
+        local b = NewButton(s, choice.text, width, 22)
+        b:SetPoint("LEFT", (i - 1) * width, 0)
+        b.value = choice.value
+        b:SetScript("OnClick", function() set(choice.value) end)
+        if choice.tip then
+            b:SetScript("OnEnter", function(self) ShowTooltip(self, { choice.text, choice.tip }) end)
+            b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        end
+        s.buttons[i] = b
+    end
+    function s:Update()
+        local value = get()
+        for _, b in ipairs(self.buttons) do
+            if b.value == value then
+                b:LockHighlight()
+                b:GetFontString():SetTextColor(1, 1, 1)
+            else
+                b:UnlockHighlight()
+                b:GetFontString():SetTextColor(1, 0.82, 0)
+            end
+        end
+    end
+    return s
+end
+
 local function BuildGroupsPanel()
     local p = NewPanel()
     p.header = NewPageTitle(p, "")
@@ -1971,31 +2291,52 @@ local function BuildGroupsPanel()
         ShowTooltip(self, { L["I'm a new player"], L["Leaders see it with your request."] })
     end)
     p.newbie:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    -- Filters of the list, not something about me: the button at the right end of the bar opens
-    -- a row of filters right under it, above the list (open or closed is remembered).
-    -- All off by default.
     local G = ns.Groups
-    p.filters = NewButton(bar, L["Filters"], 130)
-    p.filters:SetPoint("RIGHT", -8, 0)
-    p.filters:SetScript("OnClick", function()
-        ns.db.filtersOpen = not ns.db.filtersOpen or nil
-        p:Refresh()
-    end)
-    p.filters:SetScript("OnEnter", function(self)
-        ShowTooltip(self, { L["Filters"], L["Off by default: every group shows."] })
-    end)
-    p.filters:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
+    -- Filters, always shown under the bar, on two lines. Line 1: all / dungeons / activities, and
+    -- for the last two one dropdown of their dungeons or types. Line 2: the two checkboxes, and
+    -- Reset (with how many filters are on). Reset leaves the bar above alone (it's about me).
     local fp = CreateFrame("Frame", nil, p, "BackdropTemplate")
     fp:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -2)
     fp:SetPoint("RIGHT", p, "RIGHT", -2, 0)
-    fp:SetHeight(42)
+    fp:SetHeight(64)
     -- Set apart from the roles bar above and the list below: a gold frame and a warmer tint.
     BoxBackdrop(fp, { 1, 0.82, 0, 0.12 }, { 1, 0.82, 0, 0.8 })
     p.filterPanel = fp
 
-    -- One line: two switches (short labels, the full meaning in their tooltips), the dungeons,
-    -- then "Show everything" on the right.
+    fp.kind = NewSwitch(fp, 96, {
+        { text = L["All"], value = "all" },
+        { text = L["Dungeons"], value = "dungeons" },
+        { text = L["Activities"], value = "activities", tip = L["Groups that aren't dungeons: quests, world bosses, farming, PvP..."] },
+    }, function() return G:GetBrowseKind() end, function(kind) G:SetBrowseKind(kind) end)
+    fp.kind:SetPoint("TOPLEFT", 8, -7)
+
+    -- The dungeons (kind "dungeons"): one, or all of them.
+    fp.dungeons = NewDungeonPicker(fp, 300, function()
+        local sub = G:GetSubFilter()
+        return sub and ns.DungeonName(sub) or L["All dungeons"]
+    end, {
+        withTest = true, noActivities = true,
+        isSelected = function(key) return G:GetSubFilter() == key end,
+        selected = function() return G:GetSubFilter() end,
+        onPick = function(key) G:SetSubFilter(key) end,
+        clearText = L["All dungeons"],
+        onClear = function() G:SetSubFilter(nil) end,
+    })
+    fp.dungeons:SetPoint("LEFT", fp.kind, "RIGHT", 16, 0)
+    -- The activity types (kind "activities"): one, or all of them. Same place.
+    fp.types = ns.NewDropdown(fp)
+    fp.types.large = true -- (rows like the dungeon list's)
+    fp.types:SetWidth(300)
+    fp.types:SetPoint("LEFT", fp.kind, "RIGHT", 16, 0)
+    fp.types:SetupMenu(function(_, root)
+        root:CreateRadio(L["All types"], function() return G:GetSubFilter() == nil end, function() G:SetSubFilter(nil) end)
+        for _, a in ipairs(ns.Activities) do
+            root:CreateRadio(ns.ActivityIcon(a.key, 18) .. " " .. ns.ActivityName(a.key),
+                function() return G:GetSubFilter() == a.key end, function() G:SetSubFilter(a.key) end)
+        end
+    end)
+
     local function FilterCheck(text, tip, get, set)
         local cb = NewCheckbox(fp, text, function(self) set(self:GetChecked()) end)
         cb:SetScript("OnEnter", function(self) ShowTooltip(self, { text, tip }) end)
@@ -2005,38 +2346,29 @@ local function BuildGroupsPanel()
     end
     fp.role = FilterCheck(L["Needs one of my roles"], L["Groups that need a role I can play"],
         function() return G:GetFilters().role == true end, function(on) G:SetFilter("role", on) end)
-    fp.role:SetPoint("LEFT", 6, 0) -- the line sits in the middle of the box
-    fp.level = FilterCheck(L["At my level"], L["Dungeons at my level"],
+    fp.role:SetPoint("BOTTOMLEFT", 6, 5)
+    fp.level = FilterCheck(L["At my level"], L["Dungeons, and activities in a zone, at my level (a few levels either way). An activity without a zone is always shown."],
         function() return G:GetFilters().level == true end, function(on) G:SetFilter("level", on) end)
     PlaceAfterLabel(fp.level, fp.role, 24)
 
-    -- The dungeons, in a dropdown of checkboxes (it scrolls, and stays open while ticking), as
-    -- wide as the room left. Its text says it all: "All dungeons", the one chosen, or "3 dungeons".
-    fp.dungeons = NewDungeonPicker(fp, 320, function()
-        local names = {}
-        for key in pairs(G:GetFilters().dungeons) do names[#names + 1] = ns.DungeonName(key) end
-        return (#names == 0 and L["All dungeons"]) or (#names == 1 and names[1]) or format(L["%d dungeons"], #names)
-    end, {
-        multi = true, withTest = true,
-        isSelected = function(key) return G:GetFilters().dungeons[key] == true end,
-        onPick = function(key) G:SetDungeonFilter(key, not G:GetFilters().dungeons[key]) end,
-        clearText = L["All dungeons"],
-        onClear = function()
-            for key in pairs(G:GetFilters().dungeons) do G:SetDungeonFilter(key, false) end
-        end,
-    })
-    function fp:DungeonsText() self.dungeons:Update() end
-    local clear = NewButton(fp, L["Show everything"], 140, 22)
-    clear:SetPoint("RIGHT", -8, 0)
-    PlaceAfterLabel(fp.dungeons, fp.level, 24)
-    fp.dungeons:SetPoint("RIGHT", clear, "LEFT", -12, 0)
-    clear:SetScript("OnClick", function() G:ClearFilters() end)
-    fp.clear = clear
+    -- Reset: everything back to all. Faded when nothing is on (still clickable).
+    local reset = NewButton(fp, L["Reset"], 140, 22)
+    reset:SetPoint("BOTTOMRIGHT", -8, 7)
+    reset:SetScript("OnClick", function() G:ClearFilters() end)
+    WithTooltip(reset, { L["Reset"], L["Shows every group again: all, no dungeon or type chosen, both boxes unticked. Your roles and New player stay."] })
+    fp.reset = reset
 
     function fp:Refresh()
+        self.kind:Update()
+        local kind = G:GetBrowseKind()
+        self.dungeons:SetShown(kind == "dungeons")
+        self.types:SetShown(kind == "activities")
+        if kind == "dungeons" then self.dungeons:Update() end
+        if kind == "activities" then self.types:GenerateMenu() end
         for _, cb in ipairs({ self.role, self.level }) do cb:SetChecked(cb.get()) end
-        self:DungeonsText()
-        self.clear:SetEnabled(G:CountFilters() > 0)
+        local n = G:CountFilters()
+        self.reset:SetText(n > 0 and format(L["Reset (%d)"], n) or L["Reset"])
+        self.reset:SetAlpha(n > 0 and 1 or 0.5)
     end
 
     p.empty = NewLabel(p, L["No open groups right now."], "GameFontDisable")
@@ -2044,21 +2376,18 @@ local function BuildGroupsPanel()
     p.emptyHint = NewLabel(p, L["Post yours: the whole guild sees it here."], "GameFontDisableSmall")
     p.emptyHint:SetPoint("TOP", p.empty, "BOTTOM", 0, -6)
     p.box = NewScrollList(p, BrowseRowHeight, InitBrowseRow)
+    p.box:SetPoint("TOPLEFT", fp, "BOTTOMLEFT", 0, -4)
     p.box:SetPoint("BOTTOMRIGHT", -20, 0)
 
-    -- The list starts under the filters when they're open.
-    function p:PlaceList()
-        local open = ns.db.filtersOpen == true
-        if self.filtersShown == open then return end
-        self.filtersShown = open
-        fp:SetShown(open)
-        self.box:SetPoint("TOPLEFT", 0, open and -132 or -88)
-        if open then self.filters:LockHighlight() else self.filters:UnlockHighlight() end
-    end
+    -- "(3 hidden)": a click resets the filters, like Reset.
+    local hiddenHit = CreateFrame("Button", nil, p)
+    hiddenHit:SetAllPoints(p.hidden)
+    hiddenHit:SetScript("OnClick", function() G:ClearFilters() end)
+    WithTooltip(hiddenHit, { L["Hidden by the filters"], L["Click: reset the filters."] })
+    p.hiddenHit = hiddenHit
 
     function p:Refresh()
-        self:PlaceList()
-        if fp:IsShown() then fp:Refresh() end
+        fp:Refresh()
         local myRoles = ns.Groups:GetMyRoles()
         local class = MyClass()
         for role, button in pairs(self.roleButtons) do
@@ -2066,8 +2395,6 @@ local function BuildGroupsPanel()
             button:SetChecked(myRoles[role] == true)
         end
         self.newbie:SetChecked(ns.Groups:IsNewPlayer())
-        local filterCount = ns.Groups:CountFilters()
-        self.filters:SetText(filterCount > 0 and format(L["Filters (%d)"], filterCount) or L["Filters"])
 
         -- Invitations first, in a gold frame. Then groups I can join (and mine, and the ones
         -- I'm in); groups in progress or full after a separator, dimmed: still there to see,
@@ -2091,6 +2418,21 @@ local function BuildGroupsPanel()
                 busy[#busy + 1] = { listing = l, dim = true }
             end
         end
+        -- Activities after dungeons (mine and the ones I'm in stay first).
+        local function Ordered(entries)
+            local out, later = {}, {}
+            for _, e in ipairs(entries) do
+                local l = e.listing
+                if ns.Groups:IsActivity(l) and not (ns.Groups:IsMine(l) or ns.Groups:IsInvolved(l)) then
+                    later[#later + 1] = e
+                else
+                    out[#out + 1] = e
+                end
+            end
+            for _, e in ipairs(later) do out[#out + 1] = e end
+            return out
+        end
+        active, busy = Ordered(active), Ordered(busy)
         local openCount = #active
         local list = {}
         if #invitations > 0 then
@@ -2120,7 +2462,8 @@ local function BuildGroupsPanel()
             end
         end
         self.header:SetText(format(L["Open groups (%d)"], openCount))
-        self.hidden:SetText(filtered > 0 and format(L["(%d hidden by the filters)"], filtered) or "")
+        self.hidden:SetText(filtered > 0 and format(L["(%d hidden)"], filtered) or "")
+        self.hiddenHit:SetShown(filtered > 0)
         local free = not ns.Groups:GetMine() and not ns.Groups:GetJoined()
         self.create:SetShown(free and true or false)
         self.back:SetShown(not free)
@@ -2154,19 +2497,18 @@ local function BuildCreateForm(parent)
     back:SetPoint("TOPRIGHT", -2, -4)
     back:SetScript("OnClick", function() UI:ShowPage("browse") end)
 
-    -- Dungeon
-    NewLabel(f, L["Dungeon"]):SetPoint("TOPLEFT", 8, -50)
+    -- Dungeon (or activity, below)
     -- The chosen dungeon shows with its range, in its difficulty color.
     local dropdown = NewDungeonPicker(f, 360, function()
         local d = f.dungeon and ns.DungeonByKey(f.dungeon)
         return d and ns.DungeonLabel(d) or ("|cff808080" .. L["Choose a dungeon"] .. "|r")
     end, {
-        withTest = true,
+        withTest = true, noActivities = true,
         isSelected = function(key) return f.dungeon == key end,
         selected = function() return f.dungeon end,
         onPick = function(key) f.dungeon = key; f.error = nil; f:Refresh() end,
     })
-    dropdown:SetPoint("TOPLEFT", COL, -44)
+    dropdown:SetPoint("TOPLEFT", COL, -78)
     -- Beside it: the available players who'd fit (a missing role, a dungeon they want or at
     -- their level). Hover: who; click: add one to the players invited when the group is posted.
     local availHint = CreateFrame("Button", nil, f)
@@ -2198,13 +2540,81 @@ local function BuildCreateForm(parent)
     end)
     availHint:Hide()
 
+    -- Type: dungeon or activity, the first row. An activity hides the dungeon row and shows its
+    -- type, title and zone (two rows); everything below moves down (f.body).
+    NewLabel(f, L["Type"]):SetPoint("TOPLEFT", 8, -50)
+    f.kind = NewSwitch(f, 110, {
+        { text = L["Dungeon"], value = "dungeon" },
+        { text = L["Activity"], value = "activity", tip = L["Groups that aren't dungeons: quests, world bosses, farming, PvP..."] },
+    }, function() return f.activity and "activity" or "dungeon" end, function(kind)
+        f.activity = kind == "activity" or nil
+        f.error = nil
+        f:Refresh()
+    end)
+    f.kind:SetPoint("TOPLEFT", COL, -44)
+
+    f.dungeonLabel = NewLabel(f, L["Dungeon"])
+    f.dungeonLabel:SetPoint("TOPLEFT", 8, -84)
+    f.activityLabel = NewLabel(f, L["Activity"])
+    f.activityLabel:SetPoint("TOPLEFT", 8, -84)
+    -- The type, then the title (required).
+    f.activityType = ns.NewDropdown(f)
+    f.activityType.large = true -- (rows like the dungeon list's)
+    f.activityType:SetWidth(190)
+    f.activityType:SetPoint("TOPLEFT", COL, -78)
+    f.activityType:SetupMenu(function(_, root)
+        for _, a in ipairs(ns.Activities) do
+            root:CreateRadio(ns.ActivityIcon(a.key, 18) .. " " .. ns.ActivityName(a.key),
+                function() return f.activityKey == a.key end,
+                function()
+                    f.activityKey = a.key
+                    f.error = nil
+                    -- PvP: no zone to start with (still the default: mine).
+                    if a.key == "PVP" and f.zoneID == nil then f.zoneID = false end
+                    f:Refresh()
+                end)
+        end
+    end)
+    f.title = NewInput(f, 200, 40)
+    f.title:SetPoint("LEFT", f.activityType, "RIGHT", 14, 0)
+    f.title:SetPoint("RIGHT", f, "RIGHT", -24, 0)
+    SetPlaceholder(f.title, L["Title (required)"])
+    f.title:HookScript("OnTextChanged", function(_, user) if user then f:Refresh() end end)
+
+    -- Zone: mine to start with (when it's in the zone table), any other, or none. f.zoneID: nil =
+    -- the zone I'm in (follows me until another is picked), false = none, or a uiMapID.
+    function f:ZoneChoice()
+        if self.zoneID == nil then
+            local mine = ns.MyZone()
+            return mine and ns.Zones[mine] and mine or nil
+        end
+        return self.zoneID or nil
+    end
+    f.zoneLabel = NewLabel(f, L["Zone"])
+    f.zoneLabel:SetPoint("TOPLEFT", 8, -118)
+    f.zone = NewZoneInput(f, 360, function() return f:ZoneChoice() end, function(id)
+        f.zoneID = id
+        f:Refresh()
+    end)
+    f.zone:SetPoint("TOPLEFT", COL + 6, -112)
+    SetPlaceholder(f.zone, L["No zone (any level)"])
+    f.zoneInfo = NewInfoIcon(f, { L["Zone"], L["Where the activity is. Players can choose to hear only about activities in their zone, and At my level uses its level range."],
+        L["Type part of its name and pick it in the list. Empty: no zone, for any level."] })
+    f.zoneInfo:SetPoint("LEFT", f.zone, "RIGHT", 8, 0)
+
+    -- Everything under the dungeon or activity rows.
+    f.body = CreateFrame("Frame", nil, f)
+    f.body:SetPoint("TOPLEFT")
+    f.body:SetPoint("BOTTOMRIGHT")
+    local body = f.body
+
     -- My role: big role icons with a checkbox. Starts with the role of the last group I posted
     -- (none the first time); clicking it again unpicks it. Picking one ticks it in the roles bar of the group list too (it
     -- replaces the role ticked there when there's only one, it's added when there are several).
-    NewLabel(f, L["My role"]):SetPoint("TOPLEFT", 8, -98)
+    NewLabel(body, L["My role"]):SetPoint("TOPLEFT", 8, -98)
     f.roleButtons = {}
     for i, role in ipairs(ns.Groups.ROLES) do
-        local button = NewRoleButton(f, role, 44, function()
+        local button = NewRoleButton(body, role, 44, function()
             f.error = nil
             if f.myRole == role then -- unpick (the group still needs one before posting)
                 f.myRole = nil
@@ -2223,37 +2633,49 @@ local function BuildCreateForm(parent)
 
     -- Looking for: the role mix, the default for the size until changed with the arrows.
     local function Size()
+        if f.activity then return f.activitySize or 5 end
         return f.dungeon and ns.DungeonSize(f.dungeon) or 5
     end
-    f.mixRow = NewMixRow(f, function(values)
+    -- An activity's size is the first thing of the row; a dungeon's comes with it.
+    f.mixRow = NewMixRow(body, function(values)
         f.mix = values or CopyTable(ns.Groups.DEFAULT_COMPOSITION[Size()])
+        f:Refresh()
+    end, function(size)
+        f.activitySize = size
         f:Refresh()
     end)
     f.mixRow:SetPoint("TOPLEFT", 0, -132)
     f.mixRow:SetPoint("RIGHT", f, "RIGHT", -8, 0)
 
+    -- Everything under the Looking for row: one line lower when it has two (activities).
+    f.lower = CreateFrame("Frame", nil, body)
+    f.lower:SetPoint("TOPLEFT")
+    f.lower:SetPoint("BOTTOMRIGHT")
+    local lower = f.lower
+
     -- Note, a few lines
     local Y = -176
-    NewLabel(f, L["Note"]):SetPoint("TOPLEFT", 8, Y - 6)
-    local noteArea = NewTextArea(f, 460, 64, ns.Groups.NOTE_MAX)
+    NewLabel(lower, L["Note"]):SetPoint("TOPLEFT", 8, Y - 6)
+    local noteArea = NewTextArea(lower, 460, 64, ns.Groups.NOTE_MAX)
     noteArea:SetPoint("TOPLEFT", COL, Y)
     noteArea:SetPoint("RIGHT", f, "RIGHT", -24, 0)
     local note = noteArea.edit
     SetPlaceholder(note, L["Example: chain runs, quests welcome"])
 
     -- Group options: new players welcome, Discord required (and which channel)
-    f.newbies = NewCheckbox(f, ns.NewbieIcon(16) .. " " .. L["New players welcome"], function() f:Refresh() end)
+    f.newbies = NewCheckbox(lower, ns.NewbieIcon(16) .. " " .. L["New players welcome"], function() f:Refresh() end)
     f.newbies:SetPoint("TOPLEFT", COL - 4, Y - 70)
-    f.discord = NewCheckbox(f, ns.DiscordIcon(16) .. " " .. L["Discord required"], function() f:Refresh() end)
+    f.discord = NewCheckbox(lower, ns.DiscordIcon(16) .. " " .. L["Discord required"], function() f:Refresh() end)
     PlaceAfterLabel(f.discord, f.newbies, 28)
-    f.discordChannel = NewInput(f, 180, 40)
+    f.discordChannel = NewInput(lower, 180, 40)
     PlaceAfterLabel(f.discordChannel, f.discord, 14)
     SetPlaceholder(f.discordChannel, L["Channel name"])
 
     -- Reset only shows when there's something to clear: a dungeon, my role, players added,
     -- roles given to party members, a changed mix, a note, an option.
     local function UpdateReset()
-        local dirty = f.dungeon or f.myRole ~= ns.Groups:GetLastRole() or next(f.extra) or next(f.partyRoles) or f.mixChanged
+        local dirty = f.dungeon or f.activity
+            or strtrim(f.title:GetText() or "") ~= "" or f.myRole ~= ns.Groups:GetLastRole() or next(f.extra) or next(f.partyRoles) or f.mixChanged
             or f.newbies:GetChecked() or f.discord:GetChecked()
             or strtrim(note:GetText() or "") ~= "" or strtrim(f.discordChannel:GetText() or "") ~= ""
         reset:SetShown(dirty and true or false)
@@ -2263,14 +2685,14 @@ local function BuildCreateForm(parent)
 
     -- Group members: me, my party (role to choose), players to invite (remove button).
     -- Adding a player sits on the header row, right above the list it fills.
-    f.membersHeader = NewLabel(f, L["Group members"], "GameFontNormal")
+    f.membersHeader = NewLabel(lower, L["Group members"], "GameFontNormal")
     f.membersHeader:SetPoint("TOPLEFT", 8, Y - 114)
-    f.nameInput = NewNameInput(f, 240, function(picked) f:AddExtra(picked) end)
+    f.nameInput = NewNameInput(lower, 240, function(picked) f:AddExtra(picked) end)
     f.nameInput:SetPoint("RIGHT", f, "RIGHT", -24, 0)
     f.nameInput:SetPoint("BOTTOM", f.membersHeader, "BOTTOM", 0, -4)
     SetPlaceholder(f.nameInput, L["Add a guild member..."])
 
-    f.members = NewScrollList(f, MEMBER_ROW, function(row, e)
+    f.members = NewScrollList(lower, MEMBER_ROW, function(row, e)
         if not row.built then
             RowBackground(row)
             row.name = NewLabel(row)
@@ -2391,13 +2813,18 @@ local function BuildCreateForm(parent)
         local r = UI.repost
         if r then
             UI.repost = nil
-            self.dungeon = r.dungeon
+            self.activity = ns.IsActivity(r.dungeon) or nil
+            self.dungeon = not self.activity and r.dungeon or nil
+            self.activityKey = self.activity and ns.DungeonKey(r.dungeon) or nil
+            self.activitySize = self.activity and r.size or nil
+            self.zoneID = self.activity and (r.zone or false) or nil
+            self.title:SetText(self.activity and r.title or "")
             self.myRole = r.myRole or self.myRole
             self.roleLoaded = true
             wipe(self.extra)
             wipe(self.partyRoles)
             for key, role in pairs(r.roles or {}) do self.partyRoles[key] = role end
-            self.mixSize = ns.DungeonSize(r.dungeon)
+            self.mixSize = self.activity and (r.size or 5) or ns.DungeonSize(r.dungeon)
             self.mix = (r.composition and next(r.composition)) and CopyTable(r.composition)
                 or CopyTable(ns.Groups.DEFAULT_COMPOSITION[self.mixSize] or ns.Groups.DEFAULT_COMPOSITION[5])
             self.newbies:SetChecked(r.newbies == true)
@@ -2410,10 +2837,28 @@ local function BuildCreateForm(parent)
         -- "Create this group" from the Players page: start on that dungeon.
         if UI.presetDungeon then
             self.dungeon = UI.presetDungeon
+            self.activity = nil
             UI.presetDungeon = nil
             self.error = nil
         end
         dropdown:Update()
+        -- Dungeon or activity: which rows show, and where the rest starts.
+        local activity = self.activity == true
+        self.kind:Update()
+        dropdown:SetShown(not activity)
+        self.dungeonLabel:SetShown(not activity)
+        for _, w in ipairs({ self.activityLabel, self.activityType, self.title, self.zoneLabel, self.zone, self.zoneInfo }) do
+            w:SetShown(activity)
+        end
+        self.body:SetPoint("TOPLEFT", 0, activity and -68 or -34)
+        self.mixRow:ShowSize(activity)
+        self.lower:SetPoint("TOPLEFT", 0, activity and -MIX_LINE or 0)
+        if activity then
+            self.activitySize = self.activitySize or 5
+            self.activityKey = self.activityKey or "QUEST"
+            self.activityType:GenerateMenu()
+            if not self.zone:HasFocus() then self.zone:ShowChoice() end
+        end
         local myClass = MyClass()
         -- The first time the form shows: the role of the last group I posted.
         if not self.roleLoaded then
@@ -2427,10 +2872,17 @@ local function BuildCreateForm(parent)
         end
 
         local size = Size()
-        -- A new size (5 / 10 / test) starts from its default mix.
+        -- A new size: an activity's keeps its tanks and healers (DPS the rest); a dungeon's (5 /
+        -- 10 / test) starts from its default mix.
         if self.mixSize ~= size then
+            -- (Still the recommended mix of the old size: the new size's recommended one.)
+            local old = self.mixSize and ns.Groups.DEFAULT_COMPOSITION[self.mixSize]
+            if activity and self.mix and old and not SameMix(self.mix, old) then
+                self.mix = ResizeMix(self.mix, size)
+            else
+                self.mix = CopyTable(ns.Groups.DEFAULT_COMPOSITION[size] or ns.Groups.DEFAULT_COMPOSITION[5])
+            end
             self.mixSize = size
-            self.mix = CopyTable(ns.Groups.DEFAULT_COMPOSITION[size] or ns.Groups.DEFAULT_COMPOSITION[5])
         end
         self.discordChannel:SetShown(self.discord:GetChecked())
 
@@ -2448,7 +2900,7 @@ local function BuildCreateForm(parent)
         local listed = {}
         for _, e in ipairs(entries) do listed[e.key] = true end
         local players = {}
-        for _, a in ipairs(ns.Players:GetFittingFor(self.dungeon, missing)) do
+        for _, a in ipairs(activity and {} or ns.Players:GetFittingFor(self.dungeon, missing)) do
             if not listed[ns.NameKey(a.name)] then players[#players + 1] = a end
         end
         availHint.players = players
@@ -2480,7 +2932,11 @@ local function BuildCreateForm(parent)
         local canPost, why = ns.Groups:CanPost()
         if not canPost then
             err = why
-        elseif not self.dungeon then
+        elseif activity and not self.activityKey then
+            err = L["Choose the type of activity."]
+        elseif activity and not ns.Groups.CleanTitle(self.title:GetText()) then
+            err = L["Give the activity a title."]
+        elseif not activity and not self.dungeon then
             err = L["Choose a dungeon."]
         elseif not self.myRole then
             err = L["Choose your role."]
@@ -2503,6 +2959,11 @@ local function BuildCreateForm(parent)
 
     function f:Reset()
         self.dungeon = nil
+        self.activity = nil
+        self.activityKey, self.activitySize, self.zoneID = nil, nil, nil
+        self.title:SetText("")
+        self.title:ClearFocus()
+        self.zone:ClearFocus()
         self.myRole = ns.Groups:GetLastRole() -- back to the role of my last group
         self.error = nil
         wipe(self.extra)
@@ -2523,10 +2984,14 @@ local function BuildCreateForm(parent)
         local default = ns.Groups.DEFAULT_COMPOSITION[Size()]
         local composition = (default and not SameMix(f.mix, default)) and CopyTable(f.mix) or nil
 
-        local posted = ns.Groups:Create(f.dungeon, roles, f.extra, strtrim(note:GetText() or ""), composition, {
+        local activity = f.activity == true
+        local posted = ns.Groups:Create(activity and f.activityKey or f.dungeon, roles, f.extra, strtrim(note:GetText() or ""), composition, {
             newbies = f.newbies:GetChecked(),
             discord = f.discord:GetChecked(),
             discordChannel = f.discordChannel:GetText(),
+            title = activity and f.title:GetText() or nil,
+            zone = activity and f:ZoneChoice() or nil,
+            size = activity and Size() or nil,
         })
         if not posted then return end
         ns.Groups:SetLastRole(f.myRole) -- the next form starts with it
@@ -4402,12 +4867,6 @@ local function NewChoice(parent, width, choices, get, set, tooltip)
     return dd
 end
 
-local function WithTooltip(widget, lines)
-    widget:SetScript("OnEnter", function(self) ShowTooltip(self, lines) end)
-    widget:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    return widget
-end
-
 -- The chat windows a line can go to: the main one, then each other window that exists
 -- (only the main one with Chattynator: its tabs choose, see the Options note).
 local function ChatWindowChoices()
@@ -4626,6 +5085,16 @@ local function BuildOptionsPanel()
         ns.db.alertSound = self:GetChecked() and true or nil
     end)
     alertSound:SetPoint("LEFT", alerts, "RIGHT", 12, 0)
+    -- Activities (quests, farming...): their own setting, the whole guild by default.
+    rowY = Row(L["Tell me about new activities"])
+    local activityAlerts = NewChoice(c, 220, {
+            { text = L["All activities"], value = "all" },
+            { text = L["Only in my zone"], value = "zone" },
+            { text = L["None"], value = "none" },
+        }, function() return ns.Groups:ActivityAlertMode() end, function(mode) ns.db.activityAlerts = mode end,
+        { L["Tell me about new activities"],
+            L["A chat line when someone posts a group that isn't a dungeon (quests, world bosses, farming, PvP...). My zone: only the activities in the zone you're in. Also for leaders' announcements."] })
+    activityAlerts:SetPoint("TOPLEFT", CONTROL_X, rowY + 2)
     rowY = Row()
     local announces = NewCheckbox(c, L["Show group announcements from leaders"], function(self)
         ns.db.showAnnounces = self:GetChecked() and true or false
@@ -4816,7 +5285,7 @@ local function BuildOptionsPanel()
 
     function p:Refresh()
         if not bind.waiting then bind:SetText(BindingText()) end
-        for _, dd in ipairs({ scale, chatWindow, alerts }) do
+        for _, dd in ipairs({ scale, chatWindow, alerts, activityAlerts }) do
             if dd.GenerateMenu then dd:GenerateMenu() end
         end
         local chatty = ns.UsingChattynator()

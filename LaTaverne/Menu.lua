@@ -8,6 +8,8 @@
 local ADDON, ns = ...
 
 local ROW_H, PAD = 18, 8
+-- A dropdown with dd.large = true: rows like the dungeon list's (normal font, taller rows).
+local LARGE_ROW_H, LARGE_CHECK = 24, 20
 
 -- Menu description -----------------------------------------------------------------------------
 
@@ -139,29 +141,34 @@ local function BuildMenu()
 end
 
 -- Fill the window from a fresh description (the generator runs at each opening).
-local function Fill(root, minWidth)
+local function Fill(root, minWidth, large)
     local width = minWidth or 0
+    local rowH, check = large and LARGE_ROW_H or ROW_H, large and LARGE_CHECK or 16
     for i, item in ipairs(root.items) do
         local row = menu.rows[i] or NewRow()
         menu.rows[i] = row
         row.item = item
         row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", PAD, -PAD - (i - 1) * ROW_H)
+        row:SetHeight(rowH)
+        row.check:SetSize(check, check)
+        row.text:SetPoint("LEFT", check + 2, 0)
+        row:SetPoint("TOPLEFT", PAD, -PAD - (i - 1) * rowH)
         row:SetPoint("RIGHT", -PAD, 0)
         local text, line = item.kind ~= "divider", item.kind == "divider"
         row.text:SetShown(text)
         row.line:SetShown(line)
         row.check:SetShown(Checked(item))
-        row.text:SetFontObject(item.kind == "title" and "GameFontNormalSmall"
-            or (item.enabled and "GameFontHighlightSmall" or "GameFontDisableSmall"))
+        local small = large and "" or "Small"
+        row.text:SetFontObject(item.kind == "title" and ("GameFontNormal" .. small)
+            or (item.enabled and ("GameFontHighlight" .. small) or ("GameFontDisable" .. small)))
         row.text:SetText(item.text or "")
         -- Titles and dividers can't be clicked; greyed items still show their tooltip.
         row:EnableMouse(text and item.kind ~= "title")
         row:Show()
-        if text then width = math.max(width, row.text:GetStringWidth() + 18 + 2 * PAD + 8) end
+        if text then width = math.max(width, row.text:GetStringWidth() + check + 2 + 2 * PAD + 8) end
     end
     for i = #root.items + 1, #menu.rows do menu.rows[i]:Hide() end
-    menu:SetSize(width, #root.items * ROW_H + 2 * PAD)
+    menu:SetSize(width, #root.items * rowH + 2 * PAD)
 end
 
 -- Context menu at the cursor (with the gamepad: under its owner, the highlighted element).
@@ -210,7 +217,7 @@ function Dropdown:GenerateMenu()
         if item.kind == "radio" and item.isSelected and item.isSelected() then chosen = item.text break end
     end
     self.text:SetText(chosen or self.defaultText or "")
-    if self:IsMenuOpen() then Fill(root, self:GetWidth()) end
+    if self:IsMenuOpen() then Fill(root, self:GetWidth(), self.large) end
 end
 
 function Dropdown:IsMenuOpen()
@@ -222,7 +229,7 @@ local function ToggleDropdown(self)
     if not menu then BuildMenu() end
     Close()
     menu.owner, menu.dropdown = self, self
-    Fill(Describe(self.generator, self), self:GetWidth())
+    Fill(Describe(self.generator, self), self:GetWidth(), self.large)
     menu:ClearAllPoints()
     menu:SetPoint("TOPLEFT", self, "BOTTOMLEFT", 0, -2)
     menu:Show()

@@ -553,7 +553,7 @@ if GetLocale() == "frFR" then
     L["Roles..."] = "Rôles..."
     L["Role mix"] = "Répartition des rôles"
     L["How many of each role the group needs. None is fine. Players already in the group keep their spot."] = "Combien de chaque rôle le groupe cherche. Zéro est possible. Les joueurs déjà dans le groupe gardent leur place."
-    L["Default"] = "Par défaut"
+    L["Recommended roles"] = "Rôles recommandés"
     L["Already %d %s in the group: keep at least that many."] = "Déjà %d %s dans le groupe : gardez-en au moins autant."
 
 
@@ -611,15 +611,9 @@ if GetLocale() == "frFR" then
 
     -- Filters, alerts, guild chat line (0.12)
 
-    L["Filters"] = "Filtres"
-    L["Filters (%d)"] = "Filtres (%d)"
-    L["Off by default: every group shows."] = "Désactivés par défaut : tous les groupes s'affichent."
     L["Show only"] = "Afficher seulement"
     L["Groups that need a role I can play"] = "Les groupes qui ont besoin d'un de mes rôles"
-    L["Dungeons at my level"] = "Les donjons à mon niveau"
     L["Dungeons"] = "Donjons"
-    L["Show everything"] = "Tout afficher"
-    L["(%d hidden by the filters)"] = "(%d masqués par les filtres)"
     L["Tell me about new groups"] = "M'avertir des nouveaux groupes"
     L["All groups"] = "Tous les groupes"
     L["Only groups that fit me"] = "Seulement ceux qui me conviennent"
@@ -748,7 +742,7 @@ if GetLocale() == "frFR" then
     -- My group
     L["Looking for"] = "Recherche"
     L["How many of each role the group needs. Tank and healer: use the arrows, DPS takes the rest. None is fine (for example no healer, 4 DPS)."] = "Combien de chaque rôle le groupe cherche. Tank et soigneur : avec les flèches, les DPS prennent le reste. Zéro est possible (par exemple pas de soigneur, 4 DPS)."
-    L["Default: 1 tank, 1 healer, 3 DPS (2, 2, 6 for 10 players)."] = "Par défaut : 1 tank, 1 soigneur, 3 DPS (2, 2, 6 à 10 joueurs)."
+    L["Recommended roles: 1 tank, 1 healer, 3 DPS; from 10 players, 2 tanks and 2 healers; from 20, 2 tanks and 5 healers; at 40, 2 tanks and 8 healers. DPS for the rest."] = "Rôles recommandés : 1 tank, 1 soigneur, 3 DPS ; à partir de 10 joueurs, 2 tanks et 2 soigneurs ; à partir de 20, 2 tanks et 5 soigneurs ; à 40, 2 tanks et 8 soigneurs. Des DPS pour le reste."
     L["complete"] = "complet"
     L["missing %d"] = "manque %d"
     L["For each role: how many the group has / how many it looks for. Green: complete, orange: still missing."] = "Pour chaque rôle : combien le groupe en a / combien il en cherche. Vert : complet, orange : il en manque."
@@ -764,7 +758,6 @@ if GetLocale() == "frFR" then
     L["Needs one of my roles"] = "Besoin d'un de mes rôles"
     L["At my level"] = "À mon niveau"
     L["All dungeons"] = "Tous les donjons"
-    L["%d dungeons"] = "%d donjons"
     L["Availability"] = "Disponibilités"
     L["Back"] = "Retour"
     L["See the other groups"] = "Voir les autres groupes"
@@ -1324,6 +1317,38 @@ if GetLocale() == "frFR" then
     L["Looking for a guild..."] = "Je cherche une guilde..."
     L["Looking for a guild"] = "Cherche une guilde"
     L["Nobody in the allied guilds is recruiting right now."] = "Personne ne recrute dans les guildes alliées en ce moment."
+
+    -- Activities (groups that aren't dungeons)
+    L["Activity"] = "Activité"
+    L["Activities"] = "Activités"
+    L["All"] = "Tous"
+    L["Groups that aren't dungeons: quests, world bosses, farming, PvP..."] = "Les groupes qui ne sont pas des donjons : quêtes, boss mondiaux, farm, JcJ..."
+    L["Title (required)"] = "Titre (obligatoire)"
+    L["Zone"] = "Zone"
+    L["No zone"] = "Aucune zone"
+    L["My zone: %s"] = "Ma zone : %s"
+    L["Size"] = "Taille"
+    L["Choose the type of activity."] = "Choisissez le type d'activité."
+    L["Give the activity a title."] = "Donnez un titre à l'activité."
+    L["Tell me about new activities"] = "M'avertir des nouvelles activités"
+    L["All activities"] = "Toutes les activités"
+    L["Only in my zone"] = "Seulement dans ma zone"
+    L["All types"] = "Tous les types"
+    L["Type"] = "Type"
+    L["raid"] = "raid"
+    L["any level"] = "tous niveaux"
+    L["No zone (any level)"] = "Aucune zone (tous niveaux)"
+    L["Where the activity is. Players can choose to hear only about activities in their zone, and At my level uses its level range."] = "Où se passe l'activité. Les joueurs peuvent choisir d'être avertis seulement des activités de leur zone, et « À mon niveau » utilise ses niveaux."
+    L["Type part of its name and pick it in the list. Empty: no zone, for any level."] = "Tapez une partie de son nom et choisissez-la dans la liste. Vide : aucune zone, pour tous niveaux."
+    L["From 2 to 40. Shift-click: 5 at a time; the mouse wheel over the number works too. Above 5, the party becomes a raid."] = "De 2 à 40. Maj-clic : 5 à la fois ; la molette sur le nombre marche aussi. Au-delà de 5, le groupe devient un raid."
+    L["DPS has no arrows: it's what's left of the size after tanks and healers."] = "Les DPS n'ont pas de flèches : c'est ce qui reste de la taille après les tanks et les soigneurs."
+    L["Reset (%d)"] = "Réinitialiser (%d)"
+    L["Shows every group again: all, no dungeon or type chosen, both boxes unticked. Your roles and New player stay."] = "Affiche de nouveau tous les groupes : Tous, aucun donjon ni type choisi, les deux cases décochées. Vos rôles et « nouveau joueur » restent."
+    L["(%d hidden)"] = "(%d masqués)"
+    L["Hidden by the filters"] = "Masqués par les filtres"
+    L["Click: reset the filters."] = "Clic : réinitialiser les filtres."
+    L["Dungeons, and activities in a zone, at my level (a few levels either way). An activity without a zone is always shown."] = "Les donjons, et les activités dans une zone, à mon niveau (à quelques niveaux près). Une activité sans zone est toujours affichée."
+    L["A chat line when someone posts a group that isn't a dungeon (quests, world bosses, farming, PvP...). My zone: only the activities in the zone you're in. Also for leaders' announcements."] = "Une ligne dans le chat quand quelqu'un publie un groupe qui n'est pas un donjon (quêtes, boss mondiaux, farm, JcJ...). Ma zone : seulement les activités de la zone où vous êtes. Vaut aussi pour les annonces des chefs."
 end
 
 -- Role helpers ----------------------------------------------------------------------

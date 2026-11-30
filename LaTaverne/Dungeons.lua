@@ -41,14 +41,29 @@ ns.Dungeons = {
     { key = "STRATLIVE",min = 58, max = 60, en = "Stratholme - Main Gate",          fr = "Stratholme (porte principale)" },
     { key = "STRATUD",  min = 58, max = 60, en = "Stratholme - Service Entrance",   fr = "Stratholme (porte de service)" },
     { key = "UBRS",     min = 59, max = 60, en = "Upper Blackrock Spire",           fr = "Sommet du pic Rochenoire", size = 10 },
-    { key = "OTHER",                        en = "Other (see note)",                fr = "Autre (voir la note)" },
+    -- Also the last activity type (below): kept in this list for the filters and wanted dungeons.
+    { key = "OTHER",                        en = "Other (see note)",                fr = "Autre (voir la note)",
+      activity = true, short = { en = "Other", fr = "Autre" }, icon = "Interface\\Icons\\INV_Misc_QuestionMark" },
     -- Debug mode only: a group that fills up with two testers (full, in progress, looking again).
     { key = "TEST2",                        en = "Test dungeon",                    fr = "Donjon de test", size = 2, test = true },
 }
 
+-- Activities: groups that aren't dungeons. Posted as any group, with the type's key in place of
+-- a dungeon, a title, a zone (uiMapID) and any size from 2 to 40. Versions before 1.6 show an
+-- unknown key as "Other (see note)" with the title, and never announce it. Never rename a key.
+local OTHER_ACTIVITY
+for _, d in ipairs(ns.Dungeons) do if d.key == "OTHER" then OTHER_ACTIVITY = d end end
+ns.Activities = {
+    { key = "QUEST",     en = "Quests",     fr = "Quêtes",       activity = true, icon = "Interface\\GossipFrame\\AvailableQuestIcon" },
+    { key = "WORLDBOSS", en = "World boss", fr = "Boss mondial", activity = true, icon = "Interface\\TargetingFrame\\UI-TargetingFrame-Skull" },
+    { key = "FARM",      en = "Farm",       fr = "Farm",         activity = true, icon = "Interface\\Icons\\INV_Misc_Bag_10" },
+    { key = "PVP",       en = "PvP",        fr = "JcJ",          activity = true, icon = "Interface\\Icons\\Ability_DualWield" },
+    OTHER_ACTIVITY,
+}
 
 local byKey = {}
 for _, d in ipairs(ns.Dungeons) do byKey[d.key] = d end
+for _, d in ipairs(ns.Activities) do byKey[d.key] = d end
 
 local french = GetLocale() == "frFR"
 
@@ -78,7 +93,7 @@ end
 function ns.DungeonOtherNames(d)
     if type(d) == "string" then d = ns.DungeonByKey(d) end
     local out = {}
-    if not d or d.test then return out end
+    if not d or d.test or d.activity then return out end -- (activities: no other names)
     local shown = ns.db and ns.db.dungeonLanguages or {}
     for _, lang in ipairs(ns.OtherDungeonLanguages()) do
         local name = lang.get(d)
@@ -104,6 +119,154 @@ end
 
 function ns.DungeonName(key)
     return Name(byKey[ns.DungeonKey(key)])
+end
+
+-- Is this key an activity type (Other included)? An unknown key counts as Other.
+function ns.IsActivity(key)
+    return byKey[ns.DungeonKey(key)].activity == true
+end
+
+-- An activity type's name ("Quests", "Other": short, without "(see note)").
+function ns.ActivityName(key)
+    local d = byKey[ns.DungeonKey(key)]
+    return (d.short and Name(d.short)) or Name(d)
+end
+
+-- An activity type's icon as text, for labels and chat lines.
+function ns.ActivityIcon(key, size)
+    local d = byKey[ns.DungeonKey(key)]
+    return d.icon and format("|T%s:%d:%d|t", d.icon, size or 14, size or 14) or ""
+end
+
+-- The zone a map belongs to (a city's or a cave's own map read as its zone): its uiMapID, or nil.
+local ZONE_TYPE = Enum and Enum.UIMapType and Enum.UIMapType.Zone or 3
+function ns.ZoneMap(mapID)
+    if not (C_Map and C_Map.GetMapInfo) then return nil end
+    for _ = 1, 5 do
+        if type(mapID) ~= "number" then return nil end
+        local ok, info = pcall(C_Map.GetMapInfo, mapID)
+        if not ok or not info then return nil end
+        local kind = tonumber(info.mapType)
+        if not kind or kind <= ZONE_TYPE or not info.parentMapID or info.parentMapID == 0 then
+            return kind == ZONE_TYPE and mapID or nil
+        end
+        mapID = info.parentMapID
+    end
+    return nil
+end
+
+-- The zone I'm in (uiMapID), nil in an instance or when the game doesn't say.
+function ns.MyZone()
+    if IsInInstance and IsInInstance() then return nil end
+    if not (C_Map and C_Map.GetBestMapForUnit) then return nil end
+    local ok, mapID = pcall(C_Map.GetBestMapForUnit, "player")
+    return ok and ns.ZoneMap(mapID) or nil
+end
+
+-- A zone's name in my language, or nil.
+function ns.ZoneName(mapID)
+    if type(mapID) ~= "number" or not (C_Map and C_Map.GetMapInfo) then return nil end
+    local ok, info = pcall(C_Map.GetMapInfo, mapID)
+    return ok and info and type(info.name) == "string" and info.name ~= "" and info.name or nil
+end
+
+-- Text for a search that ignores case and accents: lower case, accented letters to their plain
+-- letter, apostrophes and hyphens as spaces ("Marécage d’Âprefange" -> "marecage d aprefange").
+local FOLD = {
+    ["à"] = "a", ["â"] = "a", ["ä"] = "a", ["á"] = "a", ["À"] = "a", ["Â"] = "a", ["Ä"] = "a", ["Á"] = "a",
+    ["é"] = "e", ["è"] = "e", ["ê"] = "e", ["ë"] = "e", ["É"] = "e", ["È"] = "e", ["Ê"] = "e", ["Ë"] = "e",
+    ["î"] = "i", ["ï"] = "i", ["í"] = "i", ["Î"] = "i", ["Ï"] = "i", ["Í"] = "i",
+    ["ô"] = "o", ["ö"] = "o", ["ó"] = "o", ["Ô"] = "o", ["Ö"] = "o", ["Ó"] = "o",
+    ["ù"] = "u", ["û"] = "u", ["ü"] = "u", ["ú"] = "u", ["Ù"] = "u", ["Û"] = "u", ["Ü"] = "u", ["Ú"] = "u",
+    ["ç"] = "c", ["Ç"] = "c", ["ñ"] = "n", ["Ñ"] = "n", ["œ"] = "oe", ["Œ"] = "oe",
+    ["’"] = " ", ["'"] = " ", ["-"] = " ",
+}
+function ns.FoldText(text)
+    if type(text) ~= "string" then return "" end
+    text = text:gsub("[%z\1-\127\194-\244][\128-\191]*", function(c) return FOLD[c] end)
+    return (text:lower():gsub("%s+", " "))
+end
+
+-- A level range as text, "40-50"; nil without one.
+function ns.ZoneRangeText(mapID)
+    local min, max = ns.ZoneRange(mapID)
+    return min and (min .. "-" .. max) or nil
+end
+
+-- "Tanaris (40-50)": a zone's name with its range, for the zone field.
+function ns.ZoneLabel(mapID)
+    local name = ns.ZoneName(mapID)
+    if not name then return nil end
+    local range = ns.ZoneRangeText(mapID)
+    return range and (name .. " (" .. range .. ")") or name
+end
+
+-- Every zone of Data/Zones.lua the game can name, by name: { mapID, name, fold }. Built once.
+local zoneList
+function ns.ZoneList()
+    if zoneList then return zoneList end
+    local out = {}
+    for mapID in pairs(ns.Zones or {}) do
+        local name = ns.ZoneName(mapID)
+        if name then out[#out + 1] = { mapID = mapID, name = name, fold = ns.FoldText(name) } end
+    end
+    table.sort(out, function(a, b) return a.fold < b.fold end)
+    if #out > 0 then zoneList = out end
+    return out
+end
+
+-- The zones for my level, for the zone field's list before anything is typed: those whose range
+-- is on average above my level, lowest first; then (near the level cap) the others, closest
+-- first. Zones without a range go last, by name.
+function ns.ZonesAhead(level)
+    local ahead, behind, none = {}, {}, {}
+    for _, z in ipairs(ns.ZoneList()) do
+        local min, max = ns.ZoneRange(z.mapID)
+        if not min then
+            none[#none + 1] = z
+        else
+            local avg = (min + max) / 2
+            local list = avg > level and ahead or behind
+            list[#list + 1] = { zone = z, avg = avg }
+        end
+    end
+    table.sort(ahead, function(a, b) if a.avg ~= b.avg then return a.avg < b.avg end return a.zone.fold < b.zone.fold end)
+    table.sort(behind, function(a, b) if a.avg ~= b.avg then return a.avg > b.avg end return a.zone.fold < b.zone.fold end)
+    local out = {}
+    for _, e in ipairs(ahead) do out[#out + 1] = e.zone end
+    for _, e in ipairs(behind) do out[#out + 1] = e.zone end
+    for _, z in ipairs(none) do out[#out + 1] = z end
+    return out
+end
+
+-- The zones I can pick for an activity: those of my continent (or of every continent when I'm
+-- not on one), by name. { mapID, name }.
+function ns.PickableZones()
+    local out, seen = {}, {}
+    if not (C_Map and C_Map.GetMapChildrenInfo) then return out end
+    local function Add(parent)
+        local ok, children = pcall(C_Map.GetMapChildrenInfo, parent, ZONE_TYPE, true)
+        for _, c in ipairs(ok and children or {}) do
+            if c.mapID and not seen[c.mapID] and c.name and c.name ~= "" then
+                seen[c.mapID] = true
+                out[#out + 1] = { mapID = c.mapID, name = c.name }
+            end
+        end
+    end
+    local continent
+    local mine = ns.MyZone()
+    if mine then
+        local ok, info = pcall(C_Map.GetMapInfo, mine)
+        continent = ok and info and info.parentMapID
+    end
+    if continent and continent ~= 0 then
+        Add(continent)
+    elseif C_Map.GetFallbackWorldMapID then
+        local ok, world = pcall(C_Map.GetFallbackWorldMapID)
+        if ok and world then Add(world) end -- every zone under the world map
+    end
+    table.sort(out, function(a, b) return a.name < b.name end)
+    return out
 end
 
 -- Can I pick this dungeon? The test dungeon only exists in debug mode, and faction dungeons
