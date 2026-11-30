@@ -1202,6 +1202,7 @@ local function NewZoneInput(parent, width, get, set)
     local items = {}
     local selected = 1
     local picked = false -- a choice was just made: leaving the field keeps it
+    local focusCount = 0 -- times the field got focus (a late timer of an earlier one does nothing)
 
     -- What the field shows when not typing: the zone with its range, or nothing.
     function box:ShowChoice()
@@ -1213,7 +1214,8 @@ local function NewZoneInput(parent, width, get, set)
     local function Pick(item)
         picked = true
         list:Hide()
-        set(item.mapID or false)
+        -- (My zone: keeps following me, wherever I go before posting.)
+        if item.mine then set(nil) else set(item.mapID or false) end
         box:ClearFocus()
         box:ShowChoice()
     end
@@ -1245,7 +1247,7 @@ local function NewZoneInput(parent, width, get, set)
         items[1] = { mapID = nil, text = "|cffbfbfbf" .. L["No zone"] .. "|r", range = L["any level"] }
         local mine = ns.MyZone()
         if mine and ns.Zones[mine] and ns.ZoneName(mine) then
-            items[2] = { mapID = mine, text = format(L["My zone: %s"], ns.ZoneName(mine)), range = ns.ZoneRangeText(mine) or "" }
+            items[2] = { mapID = mine, mine = true, text = format(L["My zone: %s"], ns.ZoneName(mine)), range = ns.ZoneRangeText(mine) or "" }
         end
         fixed = #items
         local current = get()
@@ -1281,6 +1283,7 @@ local function NewZoneInput(parent, width, get, set)
     end
 
     box:SetScript("OnEditFocusGained", function(self)
+        focusCount = focusCount + 1
         picked = false
         self.untouched = true
         Update(true)
@@ -1317,22 +1320,29 @@ local function NewZoneInput(parent, width, get, set)
         self:ClearFocus()
         self:ShowChoice()
     end)
-    box:SetScript("OnEditFocusLost", function(self)
-        -- Wait a moment so a click on a suggestion still counts.
-        C_Timer.After(0.2, function()
-            list:Hide()
-            if picked then return end
-            -- Typed and left: empty is no zone, a zone's exact name is that zone, anything else
-            -- puts the last zone back.
-            local text = ns.FoldText(strtrim(self:GetText() or ""))
-            if text == "" then
-                set(false)
-            else
-                for _, z in ipairs(ns.ZoneList()) do
-                    if z.fold == text or ns.FoldText(ns.ZoneLabel(z.mapID)) == text then set(z.mapID) break end
-                end
+    -- Typed and left: empty is no zone, a zone's exact name (or "Name (min-max)") is that zone,
+    -- anything else puts the last zone back. Left untouched: nothing changes (my zone keeps
+    -- following me). Also called by Post, for a field it leaves.
+    function box:Commit()
+        if picked or self.untouched then return end
+        picked = true
+        local text = ns.FoldText(strtrim(self:GetText() or ""))
+        if text == "" then
+            set(false)
+        else
+            for _, z in ipairs(ns.ZoneList()) do
+                if z.fold == text or ns.FoldText(ns.ZoneLabel(z.mapID)) == text then set(z.mapID) break end
             end
-            self:ShowChoice()
+        end
+        self:ShowChoice()
+    end
+    box:SetScript("OnEditFocusLost", function(self)
+        self:Commit()
+        -- The list stays a moment so a click on a suggestion still counts (unless the field has
+        -- focus again by then).
+        local count = focusCount
+        C_Timer.After(0.2, function()
+            if count == focusCount and not self:HasFocus() then list:Hide() end
         end)
     end)
     return box
@@ -2817,7 +2827,7 @@ local function BuildCreateForm(parent)
             self.dungeon = not self.activity and r.dungeon or nil
             self.activityKey = self.activity and ns.DungeonKey(r.dungeon) or nil
             self.activitySize = self.activity and r.size or nil
-            self.zoneID = self.activity and (r.zone or false) or nil
+            if self.activity then self.zoneID = r.zone or false else self.zoneID = nil end
             self.title:SetText(self.activity and r.title or "")
             self.myRole = r.myRole or self.myRole
             self.roleLoaded = true
@@ -2836,8 +2846,14 @@ local function BuildCreateForm(parent)
         end
         -- "Create this group" from the Players page: start on that dungeon.
         if UI.presetDungeon then
-            self.dungeon = UI.presetDungeon
-            self.activity = nil
+            -- (Other (see note) is an activity now: the Activity form, on that type.)
+            if ns.IsActivity(UI.presetDungeon) then
+                self.activity = true
+                self.activityKey = ns.DungeonKey(UI.presetDungeon)
+            else
+                self.dungeon = UI.presetDungeon
+                self.activity = nil
+            end
             UI.presetDungeon = nil
             self.error = nil
         end
@@ -2872,12 +2888,19 @@ local function BuildCreateForm(parent)
         end
 
         local size = Size()
+        local entries = Entries()
+        SetListData(self.members, entries)
+        local taken = { self.myRole }
+        for _, e in ipairs(entries) do
+            if e.kind == "party" and self.partyRoles[e.key] then taken[#taken + 1] = self.partyRoles[e.key] end
+        end
         -- A new size: an activity's keeps its tanks and healers (DPS the rest); a dungeon's (5 /
         -- 10 / test) starts from its default mix.
         if self.mixSize ~= size then
-            -- (Still the recommended mix of the old size: the new size's recommended one.)
+            -- (Still the recommended mix of the old size, as fitted to the roles already there:
+            -- the new size's recommended one.)
             local old = self.mixSize and ns.Groups.DEFAULT_COMPOSITION[self.mixSize]
-            if activity and self.mix and old and not SameMix(self.mix, old) then
+            if activity and self.mix and old and not SameMix(self.mix, FitMix(old, taken)) then
                 self.mix = ResizeMix(self.mix, size)
             else
                 self.mix = CopyTable(ns.Groups.DEFAULT_COMPOSITION[size] or ns.Groups.DEFAULT_COMPOSITION[5])
@@ -2885,13 +2908,6 @@ local function BuildCreateForm(parent)
             self.mixSize = size
         end
         self.discordChannel:SetShown(self.discord:GetChecked())
-
-        local entries = Entries()
-        SetListData(self.members, entries)
-        local taken = { self.myRole }
-        for _, e in ipairs(entries) do
-            if e.kind == "party" and self.partyRoles[e.key] then taken[#taken + 1] = self.partyRoles[e.key] end
-        end
         self.mix = FitMix(self.mix, taken)
         local missing = MissingFor(self.mix, taken)
         self.mixRow:SetMix(self.mix, size, missing)
@@ -2985,6 +3001,8 @@ local function BuildCreateForm(parent)
         local composition = (default and not SameMix(f.mix, default)) and CopyTable(f.mix) or nil
 
         local activity = f.activity == true
+        if f.zone:HasFocus() then f.zone:ClearFocus() end -- (takes a zone being typed)
+        f.zone:Commit()
         local posted = ns.Groups:Create(activity and f.activityKey or f.dungeon, roles, f.extra, strtrim(note:GetText() or ""), composition, {
             newbies = f.newbies:GetChecked(),
             discord = f.discord:GetChecked(),

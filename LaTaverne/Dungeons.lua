@@ -239,36 +239,6 @@ function ns.ZonesAhead(level)
     return out
 end
 
--- The zones I can pick for an activity: those of my continent (or of every continent when I'm
--- not on one), by name. { mapID, name }.
-function ns.PickableZones()
-    local out, seen = {}, {}
-    if not (C_Map and C_Map.GetMapChildrenInfo) then return out end
-    local function Add(parent)
-        local ok, children = pcall(C_Map.GetMapChildrenInfo, parent, ZONE_TYPE, true)
-        for _, c in ipairs(ok and children or {}) do
-            if c.mapID and not seen[c.mapID] and c.name and c.name ~= "" then
-                seen[c.mapID] = true
-                out[#out + 1] = { mapID = c.mapID, name = c.name }
-            end
-        end
-    end
-    local continent
-    local mine = ns.MyZone()
-    if mine then
-        local ok, info = pcall(C_Map.GetMapInfo, mine)
-        continent = ok and info and info.parentMapID
-    end
-    if continent and continent ~= 0 then
-        Add(continent)
-    elseif C_Map.GetFallbackWorldMapID then
-        local ok, world = pcall(C_Map.GetFallbackWorldMapID)
-        if ok and world then Add(world) end -- every zone under the world map
-    end
-    table.sort(out, function(a, b) return a.name < b.name end)
-    return out
-end
-
 -- Can I pick this dungeon? The test dungeon only exists in debug mode, and faction dungeons
 -- only for their faction.
 function ns.DungeonShown(d)
