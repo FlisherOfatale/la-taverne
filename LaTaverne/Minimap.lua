@@ -80,7 +80,7 @@ local function QuickMenu(owner)
                 root:CreateCheckbox(format(L["Available to recruit for %s"], R.GuildLabel(ns.Guild:GetName())),
                     function() return R:IsRecruiting() end,
                     function() R:SetRecruiting(not R:IsRecruiting(), true) end)
-            elseif R:GetJoin() then
+            elseif R:IsJoinSent() then
                 root:CreateButton(On(L["Looking for a guild"]), function() OpenPage("recruiting") end)
             else
                 root:CreateButton(L["Looking for a guild..."], function() OpenPage("recruiting") end)
@@ -144,12 +144,13 @@ local launcher = LibStub("LibDataBroker-1.1"):NewDataObject(ADDON, {
             tooltip:AddLine(L["Available to recruit"]
                 .. (n > 0 and (", " .. format(L["Looking for a recruiter of your guild: %d"], n)) or ""), 0.1, 1, 0.1)
         end
-        local join = R and R:GetJoin()
-        if join then
-            local text = #join.to > 1 and format(L["Looking for a recruiter of %d guilds"], #join.to)
-                or format(ns.Guild:IsMyGuild(join.to[1]) and L["Looking for a recruiter of %s"] or L["Looking to join %s"],
-                    R.GuildLabel(join.to[1]))
-            local online = #R:GetRecruiters()
+        -- (the guilds it really goes out to: one that left the alliance isn't asked)
+        local sent = R and R:JoinGuilds() or {}
+        if #sent > 0 then
+            local text = #sent > 1 and format(L["Looking for a recruiter of %d guilds"], #sent)
+                or format(ns.Guild:IsMyGuild(sent[1]) and L["Looking for a recruiter of %s"] or L["Looking to join %s"],
+                    R.GuildLabel(sent[1]))
+            local online = R:CountRecruitersForMe()
             tooltip:AddLine(text .. (online > 0 and (", " .. format(L["Recruiting now: %d"], online)) or ""), 0.1, 1, 0.1)
         end
         local invitations = G:CountNewInvitations()

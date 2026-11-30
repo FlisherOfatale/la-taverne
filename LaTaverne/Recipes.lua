@@ -552,7 +552,7 @@ ns.commands.recipes = function(arg)
         local ok, sent = Recipes:Ask(entry.id)
         hold = false
         if not ok then
-            ns.Print(sent == "wait" and format(L["One question every %d seconds."], ASK_EVERY) or L["Can't ask about that recipe."])
+            ns.Print(sent == "wait" and format(L["One search every %d seconds."], ASK_EVERY) or L["Can't ask about that recipe."])
         else
             ns.Print(format(sent and L["Asked who can make %s (%d): answers below as they come."]
                 or L["Asked who can make %s (%d): nothing sent, no guild or alliance channel ready."], entry.name, entry.id))

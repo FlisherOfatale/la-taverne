@@ -46,17 +46,49 @@ end
 -- A recipe's tooltip: the game's own one for the item it makes (stats, level, binding), else the
 -- spell's (enchants make no item), then its profession and whether I know it. Only the names
 -- when the client has neither.
+-- An item not loaded yet: the game shows "Retrieving item information", then builds the tooltip
+-- again once it's there, which drops lines added after it. So my lines are added from the game's
+-- own tooltip hook, which runs on every build (each time for the recipe being shown only).
+local tipFor -- { owner, entry, added }: the recipe GameTooltip shows now
+local function AddRecipeLines(tooltip, entry)
+    local prof = ns.Recipes:ProfessionName(entry.prof)
+    if prof then tooltip:AddLine(prof, 0.6, 0.6, 0.6) end
+    if ns.Recipes:Knows(entry.id) then tooltip:AddLine(L["You know this recipe."], 0.13, 1, 0.13) end
+end
+
+local tipHooked = false
+local function HookTooltip()
+    if tipHooked or not (TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall) then return end
+    tipHooked = true
+    TooltipDataProcessor.AddTooltipPostCall(TooltipDataProcessor.AllTypes or "ALL", function(tooltip)
+        local t = tipFor
+        if tooltip ~= GameTooltip or not t or tooltip:GetOwner() ~= t.owner then return end
+        AddRecipeLines(tooltip, t.entry)
+        t.added = true
+    end)
+end
+
 local function RecipeTooltip(owner, entry)
+    HookTooltip()
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    local t = { owner = owner, entry = entry }
+    tipFor = t
     local ok, out = pcall(C_TradeSkillUI.GetRecipeOutputItemData, entry.id)
     local itemID = ok and type(out) == "table" and out.itemID
     local shown = itemID and itemID > 0 and pcall(GameTooltip.SetItemByID, GameTooltip, itemID)
     if not shown then shown = pcall(GameTooltip.SetSpellByID, GameTooltip, entry.id) end
-    if not shown or GameTooltip:NumLines() == 0 then GameTooltip:SetText(entry.name) end
-    local prof = ns.Recipes:ProfessionName(entry.prof)
-    if prof then GameTooltip:AddLine(prof, 0.6, 0.6, 0.6) end
-    if ns.Recipes:Knows(entry.id) then GameTooltip:AddLine(L["You know this recipe."], 0.13, 1, 0.13) end
+    if not shown or GameTooltip:NumLines() == 0 then
+        t.added = false
+        GameTooltip:SetText(entry.name)
+    end
+    -- (only the name, or a client without the hook: added here, once)
+    if not t.added then AddRecipeLines(GameTooltip, entry) end
     GameTooltip:Show()
+end
+
+local function HideRecipeTooltip()
+    tipFor = nil
+    GameTooltip:Hide()
 end
 
 local function Duration(seconds)
@@ -199,7 +231,7 @@ local function InitSuggestion(row, entry)
             Fill()
         end)
         row:SetScript("OnEnter", function(self) RecipeTooltip(self, self.entry) end)
-        row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        row:SetScript("OnLeave", HideRecipeTooltip)
     end
     row.entry = entry
     row.icon:SetTexture(RecipeIcon(entry.id))
@@ -258,6 +290,13 @@ local function InitAnswer(row, answer)
     row.name:SetText((answer.mine and ("|cff808080" .. L["You"] .. ":|r ") or "") .. "|cffffd100" .. answer.from .. "|r"
         .. (zone and ("  |cff808080" .. zone:gsub("|", "||") .. "|r") or ""))
     row.badge:SetText(answer.help and ("|cff20ff20" .. L["Available to help"] .. "|r") or "")
+    -- A long name and zone: cut short ("...") before the badge would run under Whisper.
+    row.name:SetWidth(0)
+    local room = (row:GetWidth() or 0) - 6 - 96 - (answer.help and (row.badge:GetStringWidth() + 8) or 0)
+    if room > 60 and row.name:GetStringWidth() > room then
+        row.name:SetWidth(room)
+        row.name:SetWordWrap(false)
+    end
     local bits = { KnowsLine(answer) }
     for _, c in ipairs(answer.chars) do
         local left = c.readyAt and c.readyAt - GetTime()
@@ -426,7 +465,7 @@ function ns.BuildProfessionsPanel()
         local entry = selected and ns.Recipes:Get(selected)
         if entry then RecipeTooltip(self, entry) end
     end)
-    iconFrame:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    iconFrame:SetScript("OnLeave", HideRecipeTooltip)
     p.chosenIcon = iconFrame:CreateTexture(nil, "ARTWORK")
     p.chosenIcon:SetAllPoints()
     p.chosenName = K.NewLabel(p.chosen, "", "GameFontNormalLarge")

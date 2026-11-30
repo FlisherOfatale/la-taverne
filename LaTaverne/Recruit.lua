@@ -40,6 +40,7 @@ local sentRct = false
 local sentJoin = { guild = false, ally = false } -- my request went out on that channel
 local initialLogin -- true after a real login, false after a /reload (nil until the first loading screen)
 local rctHoldUntil -- GetTime(): recruiting from the login question goes out only then
+local heardFor -- my guild's name when what's above was heard ("" for none; nil until known)
 
 function Recruit:OnChange(fn) callbacks[#callbacks + 1] = fn end
 local function Changed()
@@ -265,6 +266,16 @@ function Recruit:GetRecruiters()
     return Sorted(recruiters)
 end
 
+-- How many of them can help me: recruiters of the guilds my request goes out to.
+function Recruit:CountRecruitersForMe()
+    local j, n = self:GetJoin(), 0
+    if not j then return 0 end
+    for _, e in pairs(recruiters) do
+        if Wants(j, e.guild) and InAlliance(e.guild) then n = n + 1 end
+    end
+    return n
+end
+
 -- Candidates for my guild (only recruiters see them).
 function Recruit:GetCandidates()
     if not self:CanRecruit() then return {} end
@@ -325,7 +336,9 @@ local function ShowFound()
     end
     local names = {}
     for i, e in ipairs(list) do
-        names[i] = e.name .. (oneGuild and "" or (" (" .. GuildLabel(e.guild) .. ")"))
+        -- (the vouching mark, as on the page: a guild not checked yet doesn't pass for a real one)
+        names[i] = e.name .. (ns.Vouch and ns.Vouch:Mark(e.name) or "")
+            .. (oneGuild and "" or (" (" .. GuildLabel(e.guild) .. ")"))
             .. (e.inst and (" |cff808080(" .. L["in a dungeon"] .. ")|r") or "")
         announced[e.key] = GetTime()
     end
@@ -499,6 +512,9 @@ end
 
 -- Timers and events -------------------------------------------------------------------------
 
+local CANNOT_TICKS = 12 -- ticks of 5 s: a minute of "may not invite" before recruiting stops
+local cannotTicks = 0
+
 local function Tick()
     local now, removed = GetServerTime(), false
     for _, list in ipairs({ recruiters, candidates }) do
@@ -509,12 +525,25 @@ local function Tick()
             end
         end
     end
-    -- Rank changed and can't invite anymore: not recruiting.
+    -- Rank changed and can't invite anymore: not recruiting. Only once the game has said so for
+    -- a while: after a /reload the guild's ranks come after the roster, and until then it says
+    -- I may not invite. Said in chat. Allowed again (the ranks came): heard at once.
     local s = Store().recruit
     if s.on and not Recruit:CanRecruit() and ns.Guild:GetRosterCount() > 0 then
-        s.on = nil
-        Recruit:Broadcast()
-        removed = true
+        cannotTicks = cannotTicks + 1
+        if cannotTicks >= CANNOT_TICKS then
+            cannotTicks = 0
+            s.on = nil
+            Recruit:Broadcast()
+            ns.Print(L["You're no longer available to recruit: your rank may not invite to the guild."])
+            removed = true
+        end
+    elseif s.on then
+        if cannotTicks > 0 then
+            Recruit:Broadcast()
+            removed = true
+        end
+        cannotTicks = 0
     end
     if removed then Changed() end
     ShowPending()
@@ -561,6 +590,15 @@ function Recruit:OnLogin()
     ns.On("PLAYER_REGEN_ENABLED", function() C_Timer.After(1, ShowPending) end)
     ns.On("PLAYER_GUILD_UPDATE", function()
         C_Timer.After(2, function()
+            -- Another guild (or none): what was heard was for the old one (its candidates, its
+            -- recruiters on the guild channel). The new one's come with their next message.
+            local guild = ns.Guild:GetName() or ""
+            if heardFor and not SameGuild(heardFor, guild) then
+                wipe(recruiters)
+                wipe(candidates)
+                wipe(pending.found)
+            end
+            heardFor = guild
             CheckJoined()
             Recruit:Broadcast()
             Changed()
@@ -568,6 +606,7 @@ function Recruit:OnLogin()
     end)
     ns.Comm:OnReady(function(role)
         if role ~= "ally" then return end
+        heardFor = heardFor or ns.Guild:GetName() or ""
         CheckJoined()
         Recruit:Broadcast()
         C_Timer.After(ASK_DELAY, AskAtLogin)

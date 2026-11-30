@@ -473,7 +473,8 @@ function Alliance:Refresh()
     end
 
     local names = {}
-    for lname, entry in pairs(config.guilds) do names[#names + 1] = lname .. "=" .. entry.tag end
+    -- (with its place among the LT:g lines: officers only reordering them refreshes the lists too)
+    for lname, entry in pairs(config.guilds) do names[#names + 1] = lname .. "=" .. entry.tag .. "@" .. tostring(entry.order) end
     table.sort(names)
     local sig = table.concat(names, ",") .. "|" .. tostring(config.key) .. "|" .. tostring(self:IsActive())
     if sig == configSig then return end

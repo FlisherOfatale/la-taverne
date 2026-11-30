@@ -354,6 +354,27 @@ end
 
 local FlushQueue -- defined below
 
+-- In a fight or the game's chat lockdown (a boss): the game refuses joining or leaving a channel
+-- then (ADDON_ACTION_BLOCKED, seen in a boss fight; pcall doesn't stop it), and the server's
+-- channel list can look wrong. Every join and leave waits until it's over. Not the add-on
+-- restriction on through a whole dungeon: channels still get fixed between pulls.
+local function ChannelsHeld()
+    if InCombatLockdown() then return true end
+    local lockdown = C_ChatInfo and C_ChatInfo.InChatMessagingLockdown
+    return lockdown and select(2, pcall(lockdown)) == true or false
+end
+
+-- Leave a game channel, now or once the fight is over; not if one of my roles uses it again
+-- meanwhile.
+local function LeaveGameChannel(name)
+    if ChannelByName(name) or GetChannelName(name) == 0 then return end
+    if ChannelsHeld() then
+        C_Timer.After(5, function() LeaveGameChannel(name) end)
+        return
+    end
+    LeaveChannelByName(name)
+end
+
 -- A reload doesn't leave the game's channels: after switching test mode, I'm still in the side
 -- I left (the real alliance channel in test mode, the test ones back in the real guild), and
 -- its messages keep coming (rejected, but there). Once one of mine is ready, leave every
@@ -364,8 +385,8 @@ function Comm:LeaveStrayChannels()
         if type(name) == "string" and not ChannelByName(name) then
             local lower = name:lower()
             if lower:match("^latavernea%w+$") or lower:match("^latavernet%w+$") then
-                LeaveChannelByName(name)
-                self:LogNote("left " .. name .. " (not used any more)")
+                LeaveGameChannel(name)
+                self:LogNote("leaving " .. name .. " (not used any more)")
             end
         end
     end
@@ -487,9 +508,11 @@ end
 
 -- A channel of mine that isn't ready (the game dropped me, or a send found it gone): join it
 -- again if I'm not in it any more, then probe until it takes messages. Not a channel refused
--- for its password or a ban (that would bring the password popup back).
+-- for its password or a ban (that would bring the password popup back). Not in a fight (see
+-- ChannelsHeld): the watchdog tries again after it.
 function Comm:Reconnect(ch)
     if not ch or channels[ch.role] ~= ch or ch.failed or ch.ready or ch.probing then return end
+    if ChannelsHeld() then return end
     ch.lost = true
     if GetChannelName(ch.name) == 0 then JoinTemporaryChannel(ch.name, ch.password) end
     ch.tries, ch.probing = 0, true
@@ -543,15 +566,6 @@ end
 
 local LeaveAndJoin -- (below)
 
--- In a fight or the game's chat lockdown (a boss): the game refuses leaving a channel then
--- (ADDON_ACTION_BLOCKED, seen in a boss fight), and the server's channel list can look wrong.
--- Not the add-on restriction on through a whole dungeon: ghosts still get fixed between pulls.
-local function ChannelsHeld()
-    if InCombatLockdown() then return true end
-    local lockdown = C_ChatInfo and C_ChatInfo.InChatMessagingLockdown
-    return lockdown and select(2, pcall(lockdown)) == true or false
-end
-
 local function RejoinGhost(ch)
     local now = GetTime()
     if ch.rejoinAt and now - ch.rejoinAt < REJOIN_GAP then return end
@@ -586,6 +600,11 @@ LeaveAndJoin = function(ch)
             if channels[c.role] == c and not c.failed then alive[#alive + 1] = c else c.probing, c.leaving = false, nil end
         end
         if #alive == 0 then return end
+        -- A fight started since the leave: the join waits for its end (left meanwhile).
+        if ChannelsHeld() then
+            C_Timer.After(2, Join)
+            return
+        end
         if GetChannelName(ch.name) ~= 0 and waited < 5 then
             waited = waited + 1
             C_Timer.After(1, Join)
@@ -704,6 +723,9 @@ end
 function Comm:CheckAllyHealth()
     local ch = channels.ally
     if not (ch and ch.ready) or ch.probing or ch.failed then return end
+    -- In a fight the rejoin couldn't happen (see ChannelsHeld): judged again after it, before
+    -- anything is counted or said.
+    if ChannelsHeld() then return end
     local now = GetTime()
     local why = ChannelSickness(ch, now)
     health.broken = why ~= nil
@@ -748,6 +770,12 @@ function Comm:JoinChannel(role, name, password)
     channels[role] = ch
     -- (from now on its messages are recognized: the ones held since login go first)
     if role == "ally" then C_Timer.After(0, function() if Comm.ReplayHeldAlly then Comm.ReplayHeldAlly() end end) end
+    -- In a fight (an officer changed the Guild Info meanwhile): not joined yet; the watchdog
+    -- (Comm:Reconnect) joins it after the fight.
+    if ChannelsHeld() then
+        ch.probing = false
+        return
+    end
     if GetChannelName(name) == 0 then
         JoinTemporaryChannel(name, password)
     end
@@ -758,11 +786,9 @@ function Comm:LeaveChannel(role)
     local ch = channels[role]
     if not ch then return end
     channels[role] = nil
-    -- Another role may use the same channel (sandbox tests): only leave when nobody does.
-    if ChannelByName(ch.name) then return end
-    if GetChannelName(ch.name) ~= 0 then
-        LeaveChannelByName(ch.name)
-    end
+    -- Another role may use the same channel (sandbox tests): only leave when nobody does. In a
+    -- fight: once it's over.
+    LeaveGameChannel(ch.name)
 end
 
 -- Keep the previous alliance channel around for a while after a key change.

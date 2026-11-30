@@ -67,7 +67,7 @@ read_globals = {
     -- Frames, mixins and fonts
     "AddonCompartmentFrame", "BackdropTemplateMixin", "ChatFontNormal", "ChatFrame1",
     "ChatFrameMixin", "DEFAULT_CHAT_FRAME", "FriendsFrame", "GameFontHighlight", "GameTooltip",
-    "InputIconTextureSetUtility", "MapCanvasDataProviderMixin", "MapCanvasPinMixin", "UIParent",
+    "InputIconTextureSetUtility", "MapCanvasDataProviderMixin", "MapCanvasPinMixin", "TooltipDataProcessor", "UIParent",
     "UISpecialFrames",
 
     -- Constants and strings

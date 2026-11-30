@@ -386,8 +386,15 @@ end
 -- The map calls this on every pin it adds (CheckMouseButtonPassthrough, from AcquirePin), and the
 -- game blocks it for addons during a fight (ADDON_ACTION_BLOCKED for each dot when the map opens
 -- or redraws in combat). Ours never need it: their clicks already go to the map
--- (SetMouseClickEnabled false). Done nothing, as HereBeDragons does for its pins.
-function PinMixin:SetPassThroughButtons() end
+-- (SetMouseClickEnabled false). Done nothing, as HereBeDragons does for its pins. A client without
+-- SetMouseClickEnabled still needs it (a right-click on a dot zooms the map out): there, the
+-- game's own one, outside a fight.
+function PinMixin:SetPassThroughButtons(...)
+    if self.SetMouseClickEnabled or InCombatLockdown() then return end
+    local widget = getmetatable(self)
+    local original = widget and type(widget.__index) == "table" and widget.__index.SetPassThroughButtons
+    if original then original(self, ...) end
+end
 
 function PinMixin:OnMouseEnter() ShowTooltip(self) end
 function PinMixin:OnMouseLeave() GameTooltip:Hide() end

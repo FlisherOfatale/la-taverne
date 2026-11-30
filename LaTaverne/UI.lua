@@ -5004,7 +5004,7 @@ local function SectionActive(section)
     if section.key == "availability" then return ns.Players:IsActive() and true or false end
     if section.key == "autoinvite" then return ns.Invites:IsActive() and true or false end
     if section.key == "relay" then return (ns.Relay:IsHolding("chat") or ns.Relay:IsHolding("map")) and true or false end
-    if section.key == "recruiting" then return (ns.Recruit:IsRecruiting() or ns.Recruit:GetJoin() ~= nil) and true or false end
+    if section.key == "recruiting" then return (ns.Recruit:IsRecruiting() or ns.Recruit:IsJoinSent()) and true or false end
     return false
 end
 
@@ -5040,14 +5040,15 @@ local function SectionStatus(section)
             local n = R:CountCandidates()
             if n > 0 then lines[#lines + 1] = { format(L["Looking for a recruiter of your guild: %d"], n), 0.1, 1, 0.1 } end
         end
-        local j = R:GetJoin()
-        if j and #j.to > 1 then
-            lines[#lines + 1] = { format(L["Looking for a recruiter of %d guilds"], #j.to), 1, 1, 1 }
-        elseif j then
-            lines[#lines + 1] = { format(ns.Guild:IsMyGuild(j.to[1]) and L["Looking for a recruiter of %s"] or L["Looking to join %s"],
-                R.GuildLabel(j.to[1])), 1, 1, 1 }
+        -- (the guilds it really goes out to, and their recruiters only; not looking: all of them)
+        local sent = R:JoinGuilds()
+        if #sent > 1 then
+            lines[#lines + 1] = { format(L["Looking for a recruiter of %d guilds"], #sent), 1, 1, 1 }
+        elseif #sent == 1 then
+            lines[#lines + 1] = { format(ns.Guild:IsMyGuild(sent[1]) and L["Looking for a recruiter of %s"] or L["Looking to join %s"],
+                R.GuildLabel(sent[1])), 1, 1, 1 }
         end
-        lines[#lines + 1] = { format(L["Recruiting now: %d"], #R:GetRecruiters()), 0.8, 0.8, 0.8 }
+        lines[#lines + 1] = { format(L["Recruiting now: %d"], #sent > 0 and R:CountRecruitersForMe() or #R:GetRecruiters()), 0.8, 0.8, 0.8 }
     elseif section.key == "autoinvite" and ns.Invites:IsActive() then
         lines[#lines + 1] = { format(L["Auto-invite: %d in the queue"], #ns.Invites:GetQueue()), 1, 1, 1 }
     elseif section.key == "relay" then
