@@ -77,7 +77,7 @@ The guilds talk over a hidden channel. If the game drops it (a chat server hiccu
 ### Professions
 
 - Type a recipe's name, or shift-click an item into the box, and pick the recipe.
-- **Ask the alliance:** every La Taverne in your guild and the allied guilds whose character, or one of its alts, knows the recipe answers within a few seconds, with the cooldown if it has one. Nothing is written in chat.
+- **Search:** every La Taverne in your guild and the allied guilds whose character, or one of its alts, knows the recipe answers within a few seconds, with the cooldown if it has one, and their zone when they share it on the map (or the guild roster shows it). Nothing is written in chat.
 - **Whisper** opens the chat box on them with the item ready, not sent.
 - Your own recipes are shared the same way. Tick **Available to help** to say you're happy to craft for others: you come first in their list. Untick **Share my recipes** to stop answering.
 
@@ -213,7 +213,7 @@ Les guildes communiquent par un canal caché. Si le jeu le coupe (un hoquet du s
 ### Métiers
 
 - Tapez le nom d'une recette, ou faites Maj-clic sur un objet dans la case, et choisissez la recette.
-- **Demander à l'alliance :** chaque La Taverne de votre guilde et des guildes alliées dont le personnage, ou un de ses alts, connaît la recette répond en quelques secondes, avec le temps de recharge s'il y en a un. Rien n'est écrit dans le chat.
+- **Rechercher :** chaque La Taverne de votre guilde et des guildes alliées dont le personnage, ou un de ses alts, connaît la recette répond en quelques secondes, avec le temps de recharge s'il y en a un, et sa zone s'il la partage sur la carte (ou si la liste de guilde l'indique). Rien n'est écrit dans le chat.
 - **Chuchoter** ouvre la boîte de discussion sur lui avec l'objet prêt, sans l'envoyer.
 - Vos propres recettes sont partagées de la même façon. Cochez **Disponible pour aider** pour dire que vous fabriquez volontiers pour les autres : vous passez en premier dans leur liste. Décochez **Partager mes recettes** pour ne plus répondre.
 

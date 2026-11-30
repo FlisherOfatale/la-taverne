@@ -543,6 +543,15 @@ end
 
 local LeaveAndJoin -- (below)
 
+-- In a fight or the game's chat lockdown (a boss): the game refuses leaving a channel then
+-- (ADDON_ACTION_BLOCKED, seen in a boss fight), and the server's channel list can look wrong.
+-- Not the add-on restriction on through a whole dungeon: ghosts still get fixed between pulls.
+local function ChannelsHeld()
+    if InCombatLockdown() then return true end
+    local lockdown = C_ChatInfo and C_ChatInfo.InChatMessagingLockdown
+    return lockdown and select(2, pcall(lockdown)) == true or false
+end
+
 local function RejoinGhost(ch)
     local now = GetTime()
     if ch.rejoinAt and now - ch.rejoinAt < REJOIN_GAP then return end
@@ -563,6 +572,7 @@ end
 
 -- Leave a channel and join it again (every role on it), then probe until it takes messages.
 LeaveAndJoin = function(ch)
+    if ChannelsHeld() then return end -- (tried again after the fight)
     local same = SameChannel(ch.name)
     -- (leaving: the "you left" notice is mine, not the game's; probing: nothing else joins meanwhile)
     for _, c in ipairs(same) do c.ready, c.lost, c.probing, c.leaving = false, true, true, true end
@@ -601,7 +611,12 @@ end
 
 -- Two checks in a row with the channel missing from the list: rejoin it. A check that can't
 -- tell, or skips the channel, starts the count over (an old miss doesn't count much later).
+-- Not in a fight or chat lockdown (see ChannelsHeld): the count starts over after it.
 function Comm:CheckGhosts()
+    if ChannelsHeld() then
+        for _, ch in pairs(channels) do ch.ghost = 0 end
+        return
+    end
     local done = {}
     for _, ch in pairs(channels) do
         local lower = ch.name:lower()
