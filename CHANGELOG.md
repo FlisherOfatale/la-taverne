@@ -1,37 +1,37 @@
-# La Taverne 1.4.0
+# La Taverne 1.5.0
 
-*2026-11-27*
+*2026-11-30*
 
 ## English
 
 ### New
-- A **Professions** tab: find who in your guild or the allied guilds can make a recipe. Type its name or shift-click an item, then ask: every La Taverne whose character, or one of its alts, knows it answers within a few seconds, with the cooldown if it has one and whether they're available to help. Whisper opens the chat box on them with the item ready, not sent. Your recipes are shared the same way: untick Share my recipes on the page to stop.
-- The guild relay page says, for each of your guild's relays, when it was last heard on the guild channel and on the alliance channel, and warns when the allied guilds may not be seeing it.
-- The guild relay checks itself while it runs (a job nobody takes, two relays at once, a late signal, a relay the allied guilds may not see) and says so in the relay page's events and the copied report.
+- A **Recruiting** tab, when your guild is part of a Guild Alliance: for moving a character, often an alt, from one guild of the alliance to another. Members who may invite to their guild tick **Available to recruit** (until they log out; at login, La Taverne asks them). Anyone else ticks the guilds they'd like to join, adds a note if they like, and is told when one of those guilds' recruiters is available: whisper them, and you arrange the rest together. Recruiters see who's looking in a list on their page. Nothing is written in chat. Recruiting is also in the minimap button's right-click menu.
+- Map: your party and raid show with a gold ring, bigger than the game's own dots. **Flash my group (5 s)** makes them beat so you find them at a glance: the round button in the map's bottom left corner while you're in a group (on OpenMap's map too), the lynx tab's menu on the game's map, or `/taverne map flash`.
+- Professions: each answer shows the zone of the player who answered, when they share it on the map or the guild roster shows it.
 
 ### Changes
-- Guild relay: a relay in a fight keeps passing guild chat on right away. It only pauses during a boss fight, when the game blocks addon messages. After a boss fight it checks at once whether someone took over meanwhile, instead of waiting for its next regular signal (up to a minute, with two players relaying meanwhile).
-- Groups: groups of any size from 2 to 40 show correctly (a later version will let "Other" groups choose their size). A big group shows one count per role instead of one spot per player.
-- Groups: a group from a dungeon this version doesn't know shows as "Other (see note)", or with its own short title when it has one, and isn't announced in chat (later versions will use this for activities).
-- Updated developer tools.
+- Professions: hovering a recipe shows the game's own tooltip for what it makes (stats, level, binding), or the enchant's, then the profession and whether you know it.
+- Professions: the **Ask the alliance** button is now **Search**, so nobody thinks it writes in chat.
+- Setup: saving keeps the guilds in the Guild Info's order instead of sorting them by name.
 
 ### Fixes
-- Guild relay: lines written in a guild's linked Discord are no longer passed on to the allied guilds. They showed as a code like |Kx4|k: the game never gives addons their words.
-- The "a newer La Taverne is in use" line no longer points players to test versions they can't get.
+- No more "action blocked" errors when the world map opens or redraws during a fight.
+- No more "action blocked" errors in boss fights from the allied guilds' channel: La Taverne waits until the fight is over to reconnect it. It also no longer says the alliance channel doesn't work during a fight.
+- Professions: the Search button could stop answering clicks.
 
 ## Français
 
 ### Nouveautés
-- Un onglet **Métiers** : trouvez qui, dans votre guilde ou les guildes alliées, peut fabriquer une recette. Tapez son nom ou faites Maj-clic sur un objet, puis demandez : chaque La Taverne dont le personnage, ou un de ses alts, la connaît répond en quelques secondes, avec le temps de recharge s'il y en a un et s'il est disponible pour aider. Chuchoter ouvre la boîte de discussion sur lui avec l'objet prêt, sans l'envoyer. Vos recettes sont partagées de la même façon : décochez Partager mes recettes sur la page pour arrêter.
-- La page du relais de guilde indique, pour chaque relais de votre guilde, quand il a été entendu pour la dernière fois sur le canal de guilde et sur le canal de l'alliance, et avertit quand les guildes alliées risquent de ne pas le voir.
-- Le relais de guilde se vérifie lui-même pendant qu'il fonctionne (une tâche que personne ne prend, deux relais à la fois, un signal en retard, un relais que les guildes alliées ne voient peut-être pas) et le signale dans les événements de la page du relais et dans le rapport copié.
+- Un onglet **Recrutement**, quand votre guilde fait partie d'une Alliance de guildes : pour passer un personnage, souvent un alt, d'une guilde de l'alliance à une autre. Les membres qui peuvent inviter dans leur guilde cochent **Disponible pour recruter** (jusqu'à leur déconnexion ; à la connexion, La Taverne le leur demande). Les autres cochent les guildes qu'ils aimeraient rejoindre, ajoutent une note s'ils veulent, et sont prévenus quand un recruteur de l'une d'elles est disponible : chuchotez-lui, et vous arrangez le reste ensemble. Les recruteurs voient qui cherche dans une liste sur leur page. Rien n'est écrit dans le chat. Le recrutement est aussi dans le menu du clic droit sur le bouton de la minicarte.
+- Carte : votre groupe et votre raid ont un anneau doré, plus gros que les points du jeu. **Faire clignoter mon groupe (5 s)** les fait battre pour les repérer d'un coup d'œil : le bouton rond en bas à gauche de la carte quand vous êtes en groupe (sur la carte d'OpenMap aussi), le menu de l'onglet lynx sur la carte du jeu, ou `/taverne map flash`.
+- Métiers : chaque réponse indique la zone du joueur qui a répondu, s'il la partage sur la carte ou si la liste de guilde l'indique.
 
 ### Changements
-- Relais de guilde : un relais en combat continue de transmettre le chat de guilde tout de suite. Il ne fait une pause que pendant un combat de boss, quand le jeu bloque les messages d'add-on. Après un combat de boss, il vérifie aussitôt si quelqu'un a pris le relais entre-temps, au lieu d'attendre son prochain signal habituel (jusqu'à une minute, avec deux joueurs qui relayaient en même temps).
-- Groupes : les groupes de toute taille, de 2 à 40, s'affichent correctement (une version future permettra aux groupes « Autre » de choisir leur taille). Un grand groupe affiche un compte par rôle au lieu d'une place par joueur.
-- Groupes : un groupe d'un donjon que cette version ne connaît pas s'affiche comme « Autre (voir la note) », ou avec son propre titre court s'il en a un, et n'est pas annoncé dans le chat (les versions futures s'en serviront pour les activités).
-- Outils de développement mis à jour.
+- Métiers : survoler une recette affiche l'infobulle du jeu de ce qu'elle fabrique (caractéristiques, niveau, lié), ou celle de l'enchantement, puis le métier et si vous la connaissez.
+- Métiers : le bouton **Demander à l'alliance** devient **Rechercher**, pour que personne ne croie qu'il écrit dans le chat.
+- Configuration : l'enregistrement garde les guildes dans l'ordre des infos de guilde au lieu de les trier par nom.
 
 ### Corrections
-- Relais de guilde : les lignes écrites dans le Discord lié à une guilde ne sont plus transmises aux guildes alliées. Elles s'affichaient comme un code du genre |Kx4|k : le jeu ne donne jamais leurs mots aux add-ons.
-- La ligne « une version plus récente de La Taverne est utilisée » n'envoie plus les joueurs vers des versions de test qu'ils ne peuvent pas obtenir.
+- Plus d'erreurs « action bloquée » quand la carte du monde s'ouvre ou se redessine en combat.
+- Plus d'erreurs « action bloquée » en combat de boss à cause du canal des guildes alliées : La Taverne attend la fin du combat pour le reconnecter. Elle ne dit plus non plus que le canal de l'alliance ne fonctionne pas pendant un combat.
+- Métiers : le bouton Rechercher pouvait ne plus répondre aux clics.
