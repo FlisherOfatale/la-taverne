@@ -36,7 +36,7 @@ read_globals = {
     "Settings", "MenuUtil", "ScrollUtil", "ScrollBoxConstants", "InputUtil", "ChatFrameUtil",
 
     -- Functions
-    "Ambiguate", "BetterDate", "debugprofilestop", "CanEditGuildInfo", "CanViewOfficerNote",
+    "Ambiguate", "BetterDate", "debugprofilestop", "CanEditGuildInfo", "CanGuildInvite", "CanViewOfficerNote",
     "ChatFrame_AddMessageEventFilter", "ChatFrame_MessageEventHandler", "ChatFrame_OnEvent",
     "ChatFrame_RemoveChannel", "ChatFrame_SendTell", "ClearOverrideBindings",
     "CreateAtlasMarkup", "CreateDataProvider", "CreateFrame", "CreateFramePool",

@@ -736,6 +736,11 @@ function ns.CloseConfirmDialog(kind)
     if f and f:IsShown() then f:Hide() end
 end
 
+function ns.IsConfirmDialogShown(kind)
+    local f = confirmDialogs[kind]
+    return f ~= nil and f:IsShown() and true or false
+end
+
 -- Slash commands: modules add handlers to ns.commands.
 ns.commands = {}
 
@@ -765,6 +770,7 @@ SlashCmdList.LATAVERNE = function(msg)
             ns.Print("/taverne ally - allied guilds: what was read from the guild info")
             ns.Print("/taverne map - positions on the map: what's shared and shown")
             ns.Print("/taverne recipes [find <text> | ask <id or text> | share | help | save | sweep] - the recipe catalog, my characters' recipes, asking who can make one")
+            ns.Print("/taverne recruit [on | off] - recruiting: my flags, and the recruiters and candidates heard")
             ns.Print("/taverne test [all|env|api|names|guild|chan] - run diagnostics")
             ns.Print("/taverne who <name> - look a name up in the guild roster")
             ns.Print("/taverne probe - relay measurements (list)")

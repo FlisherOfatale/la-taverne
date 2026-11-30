@@ -4926,6 +4926,12 @@ local SECTIONS = {
       icon = { "Interface\\Icons\\Trade_BlackSmithing", "Interface\\Icons\\INV_Misc_Book_11",
           "Interface\\Icons\\INV_Hammer_20" },
       pages = { "professions" } },
+    -- Recruiting (RecruitPage.lua): moving between the guilds of the alliance. A letter (an
+    -- application), then a guild charter.
+    { key = "recruiting", label = "Recruiting",
+      icon = { "Interface\\Icons\\INV_Letter_15", "Interface\\Icons\\INV_Misc_Note_02",
+          "Interface\\Icons\\INV_Misc_Note_01" },
+      pages = { "recruiting" } },
     -- Auto-invite: a horn, calling people in.
     { key = "autoinvite", label = "Auto-invite",
       icon = { "Interface\\Icons\\INV_Misc_Horn_01", "Interface\\Icons\\Ability_Warrior_BattleShout" },
@@ -4963,6 +4969,8 @@ local function PageAllowed(page)
     if page == "autoinvite" or page == "autoinviteSettings" then return ns.Invites:IsAllowed() end
     -- Advanced mode, or opened by /taverne relay (until another page is shown).
     if page == "relay" then return (ns.db.advanced or UI.relayAsked) and true or false end
+    -- Recruiting: between the guilds of an alliance only.
+    if page == "recruiting" then return ns.Recruit:IsAvailable() and true or false end
     return true
 end
 
@@ -4979,6 +4987,7 @@ local function PageBadge(page)
     if page == "mygroup" then return ns.Groups:CountRequests() end
     if page == "players" then return ns.Players:CountFitting() end
     if page == "autoinvite" then return #ns.Invites:GetQueue() end
+    if page == "recruiting" then return ns.Recruit:IsRecruiting() and ns.Recruit:CountCandidates() or 0 end
     return 0
 end
 
@@ -4995,6 +5004,7 @@ local function SectionActive(section)
     if section.key == "availability" then return ns.Players:IsActive() and true or false end
     if section.key == "autoinvite" then return ns.Invites:IsActive() and true or false end
     if section.key == "relay" then return (ns.Relay:IsHolding("chat") or ns.Relay:IsHolding("map")) and true or false end
+    if section.key == "recruiting" then return (ns.Recruit:IsRecruiting() or ns.Recruit:GetJoin() ~= nil) and true or false end
     return false
 end
 
@@ -5023,6 +5033,21 @@ local function SectionStatus(section)
         local fitting = P:CountFitting()
         if fitting > 0 then lines[#lines + 1] = { format(L["Players who fit your group: %d"], fitting), 0.1, 1, 0.1 } end
         lines[#lines + 1] = { format(L["Available players: %d"], P:CountAvailable()), 0.8, 0.8, 0.8 }
+    elseif section.key == "recruiting" then
+        local R = ns.Recruit
+        if R:IsRecruiting() then
+            lines[#lines + 1] = { L["Available to recruit"], 1, 1, 1 }
+            local n = R:CountCandidates()
+            if n > 0 then lines[#lines + 1] = { format(L["Looking for a recruiter of your guild: %d"], n), 0.1, 1, 0.1 } end
+        end
+        local j = R:GetJoin()
+        if j and #j.to > 1 then
+            lines[#lines + 1] = { format(L["Looking for a recruiter of %d guilds"], #j.to), 1, 1, 1 }
+        elseif j then
+            lines[#lines + 1] = { format(ns.Guild:IsMyGuild(j.to[1]) and L["Looking for a recruiter of %s"] or L["Looking to join %s"],
+                R.GuildLabel(j.to[1])), 1, 1, 1 }
+        end
+        lines[#lines + 1] = { format(L["Recruiting now: %d"], #R:GetRecruiters()), 0.8, 0.8, 0.8 }
     elseif section.key == "autoinvite" and ns.Invites:IsActive() then
         lines[#lines + 1] = { format(L["Auto-invite: %d in the queue"], #ns.Invites:GetQueue()), 1, 1, 1 }
     elseif section.key == "relay" then
@@ -5252,6 +5277,7 @@ local function CreateMainFrame()
         network = BuildNetworkPanel,
         relay = ns.BuildRelayPanel,
         professions = ns.BuildProfessionsPanel,
+        recruiting = ns.BuildRecruitPanel,
         officers = BuildOfficerPanel,
         options = BuildOptionsPanel,
         debug = ns.BuildDebugPanel,

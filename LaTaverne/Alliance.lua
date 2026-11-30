@@ -138,8 +138,9 @@ function Alliance.Parse(text)
         if name then
             name, tag = strtrim(name), strtrim(tag)
             if name ~= "" and tag ~= "" and not result.guilds[name:lower()] then
-                result.guilds[name:lower()] = { name = name, tag = tag }
                 result.count = result.count + 1
+                -- (order: its place among the LT:g lines, for lists that keep the officers' order)
+                result.guilds[name:lower()] = { name = name, tag = tag, order = result.count }
             end
         else
             local key = line:match("^[Ll][Tt]:[Kk]:(%w+)$")
@@ -295,15 +296,16 @@ function Alliance:IsInfoKnown()
     return infoKnown
 end
 
--- Current setup as an editable copy: { guilds = { {name, tag, mine} }, key }.
+-- Current setup as an editable copy: { guilds = { {name, tag, mine} }, key }. In the Guild
+-- Info's order (saving it again keeps the officers' order; my guild first only when it's new).
 function Alliance:GetDraft()
     local draft = { guilds = {}, key = config.key }
     local myName = ns.Guild:GetName()
     local hasMine = false
-    for _, entry in ipairs(self:GetGuilds()) do
+    for _, entry in ipairs(self:GetGuildsInOrder()) do
         local mine = ns.Guild:IsMyGuild(entry.name)
         hasMine = hasMine or mine
-        table.insert(draft.guilds, mine and 1 or #draft.guilds + 1, { name = entry.name, tag = entry.tag, mine = mine })
+        draft.guilds[#draft.guilds + 1] = { name = entry.name, tag = entry.tag, mine = mine }
     end
     if not hasMine and myName then
         local tag = myName:gsub("[^%w]", ""):sub(1, 3):upper()
@@ -337,6 +339,19 @@ function Alliance:GetGuilds()
     local list = {}
     for _, entry in pairs(config.guilds) do list[#list + 1] = entry end
     table.sort(list, function(a, b) return a.name < b.name end)
+    return list
+end
+
+-- The guilds in the Guild Info's order (its LT:g lines), not by name. A setup saved by an older
+-- version has no order: by name then.
+function Alliance:GetGuildsInOrder()
+    local list = {}
+    for _, entry in pairs(config.guilds) do list[#list + 1] = entry end
+    table.sort(list, function(a, b)
+        local oa, ob = tonumber(a.order) or math.huge, tonumber(b.order) or math.huge
+        if oa ~= ob then return oa < ob end
+        return a.name < b.name
+    end)
     return list
 end
 

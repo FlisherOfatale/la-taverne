@@ -2,9 +2,10 @@
 -- Left-click opens La Taverne; right-click opens a short menu. Idle: Create a group, I'm
 -- available..., then Groups, Availability. In a group of the finder: just My group; available:
 -- Groups and Availability (in green). Then the map's dots (guild members, allied guilds:
--- switched in place), auto-invite (Start, or its page in green while it runs: the Stop button is
--- there), Options.
--- The tooltip says where I'm at: my group, my availability, auto-invite.
+-- switched in place), Professions, recruiting (with an alliance: a recruiter's switch, or for
+-- anyone else their request's page), auto-invite (Start, or its page in green while it runs:
+-- the Stop button is there), Options.
+-- The tooltip says where I'm at: my group, my availability, auto-invite, recruiting.
 -- On the button: a golden pulse with a count when something waits for my answer and I haven't
 -- seen it yet (join requests to my group, invitations), a small steady green dot while
 -- something of mine is on (my group looking for players, available, auto-invite), and a small
@@ -70,6 +71,22 @@ local function QuickMenu(owner)
             root:CreateButton(L["Professions"], function() OpenPage("professions") end)
             Divider(root)
         end
+        -- Recruiting (with an alliance): one who may invite to the guild switches recruiting here
+        -- (the rest is on its page); anyone else, their request: its page to make one, or (on)
+        -- the page in green, where it stops. Shown even with no recruiter online: a request waits.
+        local R = ns.Recruit
+        if R and R:IsAvailable() then
+            if R:CanRecruit() then
+                root:CreateCheckbox(format(L["Available to recruit for %s"], R.GuildLabel(ns.Guild:GetName())),
+                    function() return R:IsRecruiting() end,
+                    function() R:SetRecruiting(not R:IsRecruiting(), true) end)
+            elseif R:GetJoin() then
+                root:CreateButton(On(L["Looking for a guild"]), function() OpenPage("recruiting") end)
+            else
+                root:CreateButton(L["Looking for a guild..."], function() OpenPage("recruiting") end)
+            end
+            Divider(root)
+        end
         -- Auto-invite: start it, or (running) its page, where the Stop button is. Not at all
         -- when the officers turned it off for my rank.
         if not ns.Invites:IsAllowed() then
@@ -120,6 +137,21 @@ local launcher = LibStub("LibDataBroker-1.1"):NewDataObject(ADDON, {
         if ns.Invites:IsActive() then
             tooltip:AddLine(format(L["Auto-invite: %d in the queue"], #ns.Invites:GetQueue()), 0.1, 1, 0.1)
         end
+        -- Recruiting: mine, and how many are on the other side.
+        local R = ns.Recruit
+        if R and R:IsRecruiting() then
+            local n = R:CountCandidates()
+            tooltip:AddLine(L["Available to recruit"]
+                .. (n > 0 and (", " .. format(L["Looking for a recruiter of your guild: %d"], n)) or ""), 0.1, 1, 0.1)
+        end
+        local join = R and R:GetJoin()
+        if join then
+            local text = #join.to > 1 and format(L["Looking for a recruiter of %d guilds"], #join.to)
+                or format(ns.Guild:IsMyGuild(join.to[1]) and L["Looking for a recruiter of %s"] or L["Looking to join %s"],
+                    R.GuildLabel(join.to[1]))
+            local online = #R:GetRecruiters()
+            tooltip:AddLine(text .. (online > 0 and (", " .. format(L["Recruiting now: %d"], online)) or ""), 0.1, 1, 0.1)
+        end
         local invitations = G:CountNewInvitations()
         if invitations > 0 then
             tooltip:AddLine(format(L["Invitations: %d"], invitations), 0.1, 1, 0.1)
@@ -151,6 +183,7 @@ local function SomethingOn()
         if state ~= "running" and state ~= "full" then return true end
     end
     return ns.Players:IsActive() or ns.Invites:IsActive()
+        or ns.Recruit:IsRecruiting() or ns.Recruit:IsJoinSent()
 end
 
 local function Decorate(button)
@@ -244,6 +277,7 @@ local function Decorate(button)
     ns.Players:OnChange(Update)
     ns.Invites:OnChange(Update)
     ns.Relay:OnChange(Update)
+    ns.Recruit:OnChange(Update)
     C_Timer.NewTicker(10, Update)
     Update()
 end

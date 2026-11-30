@@ -19,6 +19,7 @@
 - **Shared guild chat:** your guild chat and the allied guilds' are one, with real item and spell links. Members without La Taverne are included too, through the guild relay.
 - **Alliance:** who is online with La Taverne in each guild, and what each guild has going on.
 - **Professions:** find who in your guild or the allied guilds can make a recipe, and whisper them.
+- **Recruiting:** say which guilds of the alliance you'd like to join, and be told when one of their recruiters is available.
 - **World map:** your guildmates and allies as dots on the map, moving as they go.
 - **Auto-invite:** members who type `+1` (or your own keywords) in guild chat get a party invite.
 
@@ -28,7 +29,7 @@ Everything works inside your own guild right away. Linking allied guilds is done
 
 1. Install La Taverne and log in. Everyone who wants to use it needs the addon.
 2. Open it with the minimap button (right-click for a quick menu), the game's add-on menu, `/taverne`, or a key binding (Options > Key Bindings > AddOns).
-3. The tabs on the side: **Groups**, **Availability**, **Alliance**, **Professions**, **Auto-invite**, then **Setup** (only for players who can edit the Guild Info) and **Options**. A green dot on a tab means something of yours is running there.
+3. The tabs on the side: **Groups**, **Availability**, **Alliance**, **Professions**, **Recruiting** (with a Guild Alliance), **Auto-invite**, then **Setup** (only for players who can edit the Guild Info) and **Options**. A green dot on a tab means something of yours is running there.
 
 ### Groups
 
@@ -76,16 +77,26 @@ The guilds talk over a hidden channel. If the game drops it (a chat server hiccu
 
 ### Professions
 
-- Type a recipe's name, or shift-click an item into the box, and pick the recipe.
+- Type a recipe's name, or shift-click an item into the box, and pick the recipe. Hover a recipe for the game's own tooltip of what it makes (stats, level, binding), the profession, and whether you know it.
 - **Search:** every La Taverne in your guild and the allied guilds whose character, or one of its alts, knows the recipe answers within a few seconds, with the cooldown if it has one, and their zone when they share it on the map (or the guild roster shows it). Nothing is written in chat.
 - **Whisper** opens the chat box on them with the item ready, not sent.
 - Your own recipes are shared the same way. Tick **Available to help** to say you're happy to craft for others: you come first in their list. Untick **Share my recipes** to stop answering.
 
+### Recruiting
+
+For moving a character, often an alt, from one guild of the alliance to another. The tab only shows when your guild is part of a Guild Alliance. Its page has recruiting for your guild on top and looking to join a guild below.
+
+- **Available to recruit:** members who may invite to their guild tick it, until they log out (a `/reload` keeps it). When they log in, La Taverne asks whether they're available: **Yes**, **No**, or **Don't ask again** (until they tick it themselves). In a dungeon they stay available, marked "in a dungeon".
+- **Looking to join a guild:** tick one or more guilds of the alliance (your own too, to find one of its recruiters), add a note if you like, and choose whether it lasts until you turn it off or for this session only. Only the guilds you tick see it. Once started, ticking or unticking a guild changes it at once, and it ends by itself once you've joined one of them.
+- A popup tells you when a recruiter of one of those guilds becomes available, and again when they come out of a dungeon: whisper them, and you arrange the rest together, invitation included. Recruiters get no popup: they see who's looking in a list at the top of the page, with **Whisper**.
+- The popup never shows during a fight (nor in dungeons with **Quiet in dungeons, raids and combat**), and one at a time. Nothing is written in chat.
+
 ### World map
 
 - Your guildmates and allied players who run La Taverne show as class-colored dots on the world map: a green ring for your guild, a blue ring for allies. Hover a dot for the name, guild, level and place.
-- Positions go out every 10 seconds while you move (every minute while you stand still), and the dots glide in between. Your party and raid keep the game's own dots.
+- Positions go out every 10 seconds while you move (every minute while you stand still), and the dots glide in between.
 - **Sharing is on**, from the first notice in chat. It never shares from inside a dungeon, raid or battleground. To turn it off: **Options > Map**.
+- Your party and raid show with a gold ring, bigger than the game's own dots. **Flash my group (5 s)** makes them beat so you find them at a glance: the round button in the map's bottom left corner while you're in a group (on OpenMap's map too), or the lynx tab's menu on the game's map.
 - To show or hide your guild's and the allies' dots: the lynx tab on the world map, the minimap button's right-click menu, or **Options > Map**.
 
 ### Auto-invite
@@ -125,6 +136,8 @@ Window size, the chat window for La Taverne's lines, the minimap button and its 
 
 - `/taverne`: open or close the window
 - `/taverne autoinvite`: turn auto-invite on or off
+- `/taverne recruit on` / `off`: available to recruit for your guild, or not
+- `/taverne map flash`: make your group's dots beat on the map for 5 seconds
 - `/taverne roster`: the guild roster (rank, level, class, online, days offline, notes, and officer notes for ranks that can see them) and the game's roster history, as text to copy into a spreadsheet
 - `/taverne errors`: the error report, to send along with a bug report
 
@@ -134,7 +147,7 @@ Please open an issue on GitHub, or leave a comment on CurseForge. If La Taverne 
 
 ### Credits
 
-- World map dots, OpenMap support, the guild relay, the invitation card and `/taverne roster`: FlisherOfatale. Controller interface support: NuCl34R.
+- World map dots and your group's ring, OpenMap support, the guild relay, the invitation card, the Recruiting tab and `/taverne roster`: FlisherOfatale. Controller interface support: NuCl34R.
 - Allied guild chat in the guild window follows GuildUnion's approach (MIT, by Sadance).
 - Uses Ace3 (AceComm, AceSerializer, CallbackHandler), ChatThrottleLib, LibStub, LibDataBroker and LibDBIcon.
 
@@ -155,6 +168,7 @@ The code is under the MIT license. The names "La Taverne" and "Nation du Québec
 - **Chat de guilde partagé :** votre chat de guilde et celui des guildes alliées n'en font qu'un, avec de vrais liens d'objets et de sorts. Les membres sans La Taverne en font partie aussi, grâce au relais de guilde.
 - **Alliance :** qui est en ligne avec La Taverne dans chaque guilde, et ce qui se passe dans chacune.
 - **Métiers :** trouvez qui, dans votre guilde ou les guildes alliées, peut fabriquer une recette, et chuchotez-lui.
+- **Recrutement :** indiquez quelles guildes de l'alliance vous aimeriez rejoindre, et soyez prévenu quand un de leurs recruteurs est disponible.
 - **Carte du monde :** les membres de votre guilde et les alliés en points sur la carte, qui bougent avec eux.
 - **Invitation automatique :** les membres qui tapent `+1` (ou vos propres mots-clés) dans le chat de guilde reçoivent une invitation de groupe.
 
@@ -164,7 +178,7 @@ Tout marche tout de suite dans votre guilde. Le lien avec les guildes alliées s
 
 1. Installez La Taverne et connectez-vous. Chaque joueur qui veut l'utiliser a besoin de l'addon.
 2. Ouvrez-la avec le bouton de la minicarte (clic droit pour un menu rapide), le menu des addons du jeu, `/taverne`, ou un raccourci clavier (Options > Raccourcis > AddOns).
-3. Les onglets sur le côté : **Groupes**, **Disponibilités**, **Alliance**, **Métiers**, **Invitation automatique**, puis **Configuration** (seulement pour qui peut modifier les infos de guilde) et **Options**. Un point vert sur un onglet veut dire que quelque chose à vous y est en cours.
+3. Les onglets sur le côté : **Groupes**, **Disponibilités**, **Alliance**, **Métiers**, **Recrutement** (avec une Alliance de guildes), **Invitation automatique**, puis **Configuration** (seulement pour qui peut modifier les infos de guilde) et **Options**. Un point vert sur un onglet veut dire que quelque chose à vous y est en cours.
 
 ### Groupes
 
@@ -212,16 +226,26 @@ Les guildes communiquent par un canal caché. Si le jeu le coupe (un hoquet du s
 
 ### Métiers
 
-- Tapez le nom d'une recette, ou faites Maj-clic sur un objet dans la case, et choisissez la recette.
+- Tapez le nom d'une recette, ou faites Maj-clic sur un objet dans la case, et choisissez la recette. Survolez une recette pour l'infobulle du jeu de ce qu'elle fabrique (caractéristiques, niveau, lié), le métier, et si vous la connaissez.
 - **Rechercher :** chaque La Taverne de votre guilde et des guildes alliées dont le personnage, ou un de ses alts, connaît la recette répond en quelques secondes, avec le temps de recharge s'il y en a un, et sa zone s'il la partage sur la carte (ou si la liste de guilde l'indique). Rien n'est écrit dans le chat.
 - **Chuchoter** ouvre la boîte de discussion sur lui avec l'objet prêt, sans l'envoyer.
 - Vos propres recettes sont partagées de la même façon. Cochez **Disponible pour aider** pour dire que vous fabriquez volontiers pour les autres : vous passez en premier dans leur liste. Décochez **Partager mes recettes** pour ne plus répondre.
 
+### Recrutement
+
+Pour passer un personnage, souvent un alt, d'une guilde de l'alliance à une autre. L'onglet n'apparaît que si votre guilde fait partie d'une Alliance de guildes. Sa page présente le recrutement pour votre guilde en haut, et rejoindre une guilde en dessous.
+
+- **Disponible pour recruter :** les membres qui peuvent inviter dans leur guilde le cochent, jusqu'à leur déconnexion (un `/reload` le garde). À la connexion, La Taverne leur demande s'ils sont disponibles : **Oui**, **Non**, ou **Ne plus demander** (jusqu'à ce qu'ils le cochent eux-mêmes). En donjon, ils restent disponibles, marqués « en donjon ».
+- **Rejoindre une guilde :** cochez une ou plusieurs guildes de l'alliance (la vôtre aussi, pour trouver un de ses recruteurs), ajoutez une note si vous voulez, et choisissez si ça dure jusqu'à ce que vous l'arrêtiez ou pour cette session seulement. Seules les guildes cochées le voient. Une fois lancé, cocher ou décocher une guilde le change tout de suite, et ça s'arrête tout seul une fois l'une d'elles rejointe.
+- Une fenêtre vous prévient quand un recruteur de l'une de ces guildes devient disponible, et de nouveau quand il sort d'un donjon : chuchotez-lui, et vous arrangez le reste ensemble, invitation comprise. Les recruteurs n'ont pas de fenêtre : ils voient qui cherche dans une liste en haut de la page, avec **Chuchoter**.
+- Cette fenêtre n'apparaît jamais en combat (ni en donjon avec **Silencieux en donjon, en raid et en combat**), et une seule à la fois. Rien n'est écrit dans le chat.
+
 ### Carte du monde
 
 - Les membres de votre guilde et les joueurs alliés qui utilisent La Taverne s'affichent en points de la couleur de leur classe sur la carte du monde : un anneau vert pour votre guilde, bleu pour les alliés. Survolez un point pour le nom, la guilde, le niveau et l'endroit.
-- Les positions partent toutes les 10 secondes quand vous bougez (toutes les minutes à l'arrêt), et les points glissent entre les deux. Votre groupe et votre raid gardent les points du jeu.
+- Les positions partent toutes les 10 secondes quand vous bougez (toutes les minutes à l'arrêt), et les points glissent entre les deux.
 - **Le partage est actif**, à partir du premier avis dans le chat. Il ne partage jamais depuis un donjon, un raid ou un champ de bataille. Pour le désactiver : **Options > Carte**.
+- Votre groupe et votre raid ont un anneau doré, plus gros que les points du jeu. **Faire clignoter mon groupe (5 s)** les fait battre pour les repérer d'un coup d'œil : le bouton rond en bas à gauche de la carte quand vous êtes en groupe (sur la carte d'OpenMap aussi), ou le menu de l'onglet lynx sur la carte du jeu.
 - Pour afficher ou cacher les points de votre guilde et des alliés : l'onglet lynx sur la carte du monde, le menu du clic droit sur le bouton de la minicarte, ou **Options > Carte**.
 
 ### Invitation automatique
@@ -261,6 +285,8 @@ Taille de la fenêtre, fenêtre de chat pour les lignes de La Taverne, bouton de
 
 - `/taverne` : ouvrir ou fermer la fenêtre
 - `/taverne autoinvite` : activer ou désactiver l'invitation automatique
+- `/taverne recruit on` / `off` : disponible pour recruter pour votre guilde, ou non
+- `/taverne map flash` : faire battre les points de votre groupe sur la carte pendant 5 secondes
 - `/taverne roster` : la liste de guilde (rang, niveau, classe, en ligne, jours hors ligne, notes, et notes d'officier pour les rangs qui peuvent les voir) et l'historique de la liste du jeu, en texte à copier dans un tableur
 - `/taverne errors` : le rapport d'erreurs, à joindre à un signalement de bug
 
@@ -270,7 +296,7 @@ Ouvrez une issue sur GitHub, ou laissez un commentaire sur CurseForge. Si La Tav
 
 ### Remerciements
 
-- Points sur la carte du monde, compatibilité OpenMap, relais de guilde, carte d'invitation et `/taverne roster` : FlisherOfatale. Compatibilité avec l'interface manette : NuCl34R.
+- Points sur la carte du monde et anneau de votre groupe, compatibilité OpenMap, relais de guilde, carte d'invitation, onglet Recrutement et `/taverne roster` : FlisherOfatale. Compatibilité avec l'interface manette : NuCl34R.
 - Le chat allié dans la fenêtre de guilde reprend l'approche de GuildUnion (MIT, par Sadance).
 - Utilise Ace3 (AceComm, AceSerializer, CallbackHandler), ChatThrottleLib, LibStub, LibDataBroker et LibDBIcon.
 
