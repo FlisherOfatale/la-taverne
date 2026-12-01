@@ -4,7 +4,7 @@
 
 <p align="center"><b>The Nation du Québec's tavern</b> · <b>La taverne de la Nation du Québec</b></p>
 
-**La Taverne joins your guild and its allied guilds as if they were one: shared guild chat, a dungeon group finder, who's available to play, who's online, and where everyone is on the map.**
+**La Taverne joins your guild and its allied guilds as if they were one: shared guild chat, a group finder for dungeons and other activities, who's available to play, who's online, and where everyone is on the map.**
 
 *Français plus bas.*
 
@@ -14,7 +14,7 @@
 
 ### At a glance
 
-- **Groups:** post a dungeon group or join one, from your guild and the allied guilds. La Taverne sends the party invites.
+- **Groups:** post a group for a dungeon or another activity (quests, world bosses, farming, PvP...) or join one, from your guild and the allied guilds. La Taverne sends the party invites.
 - **Availability:** say you're free to play, for which roles and dungeons. Leaders see you and invite you in one click.
 - **Shared guild chat:** your guild chat and the allied guilds' are one, with real item and spell links. Members without La Taverne are included too, through the guild relay.
 - **Alliance:** who is online with La Taverne in each guild, and what each guild has going on.
@@ -34,7 +34,8 @@ Everything works inside your own guild right away. Linking allied guilds is done
 ### Groups
 
 - **Post a group** in a few clicks: the dungeon, your role and the roles you're looking for, a note, and options like "New players welcome" or "Discord required". Ten-player dungeons are supported.
-- **Browse** the open groups of your guild and the allied guilds, filtered by the roles you can play, your level and the dungeons you want. Level ranges use the game's difficulty colors.
+- **Activities:** groups that aren't dungeons (quests, world bosses, farming, PvP, other). Give it a title, a zone if you like, and a size from 2 to 40 (above 5, a raid).
+- **Browse** the open groups of your guild and the allied guilds, filtered by the roles you can play, your level, the dungeons or activity types you want, and the activities in your zone. Level ranges use the game's difficulty colors.
 - **Ask to join** with every role you can play. The leader accepts you as one of them, and La Taverne sends the party invite. Requests wait while the leader is offline and are sent again when they're back.
 - **My group:** invite players by name (with autocomplete), follow requests and members, and change roles. If someone leaves during the run, **Find a replacement** opens the group to requests again.
 - **Available players who fit** show where you make your group: a count beside the dungeon when creating it (click to add one to the invitations), and a list with **Invite** buttons under the requests in My group.
@@ -84,12 +85,13 @@ The guilds talk over a hidden channel.
 
 ### Recruiting
 
-For moving a character, often an alt, from one guild of the alliance to another. The tab only shows when your guild is part of a Guild Alliance. Its page has recruiting for your guild on top and looking for a recruiter below.
+For moving a character, often an alt, from one guild of the alliance to another. The tab shows when your guild is part of a Guild Alliance (from outside one, see the last point). Its page has recruiting for your guild on top and looking for a recruiter below.
 
 - **Available to recruit:** members who may invite to their guild tick it, until they log out (a `/reload` keeps it). When they log in, La Taverne asks whether they're available: **Yes**, **No**, or **Don't ask again** (until they tick it themselves). In a dungeon they stay available, marked "in a dungeon".
 - **Looking for a recruiter:** tick one or more guilds of the alliance (your own too, to find one of its recruiters), add a note if you like, and choose whether it lasts until you turn it off or for this session only. Only the guilds you tick see it. Once started, ticking or unticking a guild changes it at once, and it ends by itself once you've joined one of them.
 - A popup tells you when a recruiter of one of those guilds becomes available, and again when they come out of a dungeon: whisper them, and you arrange the rest together, invitation included. Recruiters get no popup: they see who's looking in a list at the top of the page, with **Whisper**.
 - The popup never shows during a fight (nor in dungeons with **Quiet in dungeons, raids and combat**), and one at a time. Nothing is written in chat.
+- **From outside the alliance:** an alt with no guild, or in another guild, can look for a recruiter too, once you've played a character of the alliance (same realm and faction) in the last two weeks. It only listens: you get the popup, but recruiters don't see you, so whisper them.
 
 ### World map
 
@@ -122,7 +124,7 @@ Linking guilds is done once by an officer of each guild:
 
 ### Options
 
-Window size, the chat window for La Taverne's lines, the minimap button and its glow, which new groups to be told about, leaders' group announcements, sounds, **Quiet in dungeons, raids and combat** (no alerts and no sounds there), dungeon names in the other language (English / French) in tooltips, the map, the lynx at the top of the window, the lynx and tag on allied chat lines, and helping relay for your guild. **Error report** is at the bottom.
+Window size, the chat window for La Taverne's lines, the minimap button and its glow, which new groups and activities to be told about, leaders' group announcements, sounds, **Quiet in dungeons, raids and combat** (no alerts and no sounds there), dungeon names in the other language (English / French) in tooltips, the map, the lynx at the top of the window, the lynx and tag on allied chat lines, and helping relay for your guild. **Error report** is at the bottom.
 
 ### Works with
 
@@ -159,11 +161,11 @@ The code is under the MIT license. The names "La Taverne" and "Nation du Québec
 
 ## Français
 
-**La Taverne réunit votre guilde et ses guildes alliées comme une seule : chat de guilde partagé, recherche de groupes de donjon, qui est disponible pour jouer, qui est en ligne, et où chacun se trouve sur la carte.**
+**La Taverne réunit votre guilde et ses guildes alliées comme une seule : chat de guilde partagé, recherche de groupes pour les donjons et d'autres activités, qui est disponible pour jouer, qui est en ligne, et où chacun se trouve sur la carte.**
 
 ### En bref
 
-- **Groupes :** publiez un groupe de donjon ou rejoignez-en un, dans votre guilde et les guildes alliées. La Taverne envoie les invitations de groupe.
+- **Groupes :** publiez un groupe pour un donjon ou une autre activité (quêtes, boss mondiaux, farm, JcJ...) ou rejoignez-en un, dans votre guilde et les guildes alliées. La Taverne envoie les invitations de groupe.
 - **Disponibilités :** indiquez que vous êtes libre pour jouer, pour quels rôles et quels donjons. Les chefs vous voient et vous invitent en un clic.
 - **Chat de guilde partagé :** votre chat de guilde et celui des guildes alliées n'en font qu'un, avec de vrais liens d'objets et de sorts. Les membres sans La Taverne en font partie aussi, grâce au relais de guilde.
 - **Alliance :** qui est en ligne avec La Taverne dans chaque guilde, et ce qui se passe dans chacune.
@@ -183,7 +185,8 @@ Tout marche tout de suite dans votre guilde. Le lien avec les guildes alliées s
 ### Groupes
 
 - **Publiez un groupe** en quelques clics : le donjon, votre rôle et les rôles recherchés, une note, et des options comme « Nouveaux joueurs bienvenus » ou « Discord requis ». Les donjons à dix joueurs sont pris en charge.
-- **Parcourez** les groupes ouverts de votre guilde et des guildes alliées, filtrés selon les rôles que vous pouvez jouer, votre niveau et les donjons voulus. Les tranches de niveau prennent les couleurs de difficulté du jeu.
+- **Activités :** les groupes qui ne sont pas des donjons (quêtes, boss mondiaux, farm, JcJ, autre). Donnez-lui un titre, une zone si vous voulez, et une taille de 2 à 40 (au-delà de 5, un raid).
+- **Parcourez** les groupes ouverts de votre guilde et des guildes alliées, filtrés selon les rôles que vous pouvez jouer, votre niveau, les donjons ou types d'activité voulus, et les activités de votre zone. Les tranches de niveau prennent les couleurs de difficulté du jeu.
 - **Demandez à rejoindre** avec tous les rôles que vous pouvez jouer. Le chef vous accepte dans l'un d'eux, et La Taverne envoie l'invitation de groupe. Les demandes attendent si le chef est hors ligne, et repartent à son retour.
 - **Mon groupe :** invitez des joueurs par leur nom (avec autocomplétion), suivez demandes et membres, et changez les rôles. Si quelqu'un part en cours de route, **Chercher un remplaçant** rouvre le groupe aux demandes.
 - **Les joueurs disponibles qui conviennent** s'affichent là où vous montez votre groupe : un compte à côté du donjon pendant la création (un clic pour en ajouter un aux invitations), et une liste avec des boutons **Inviter** sous les demandes dans Mon groupe.
@@ -233,12 +236,13 @@ Les guildes communiquent par un canal caché.
 
 ### Recrutement
 
-Pour passer un personnage, souvent un alt, d'une guilde de l'alliance à une autre. L'onglet n'apparaît que si votre guilde fait partie d'une Alliance de guildes. Sa page présente le recrutement pour votre guilde en haut, et la recherche d'un recruteur en dessous.
+Pour passer un personnage, souvent un alt, d'une guilde de l'alliance à une autre. L'onglet apparaît quand votre guilde fait partie d'une Alliance de guildes (hors d'une alliance, voir le dernier point). Sa page présente le recrutement pour votre guilde en haut, et la recherche d'un recruteur en dessous.
 
 - **Disponible pour recruter :** les membres qui peuvent inviter dans leur guilde le cochent, jusqu'à leur déconnexion (un `/reload` le garde). À la connexion, La Taverne leur demande s'ils sont disponibles : **Oui**, **Non**, ou **Ne plus demander** (jusqu'à ce qu'ils le cochent eux-mêmes). En donjon, ils restent disponibles, marqués « en donjon ».
 - **Chercher un recruteur :** cochez une ou plusieurs guildes de l'alliance (la vôtre aussi, pour trouver un de ses recruteurs), ajoutez une note si vous voulez, et choisissez si ça dure jusqu'à ce que vous l'arrêtiez ou pour cette session seulement. Seules les guildes cochées le voient. Une fois lancé, cocher ou décocher une guilde le change tout de suite, et ça s'arrête tout seul une fois l'une d'elles rejointe.
 - Une fenêtre vous prévient quand un recruteur de l'une de ces guildes devient disponible, et de nouveau quand il sort d'un donjon : chuchotez-lui, et vous arrangez le reste ensemble, invitation comprise. Les recruteurs n'ont pas de fenêtre : ils voient qui cherche dans une liste en haut de la page, avec **Chuchoter**.
 - Cette fenêtre n'apparaît jamais en combat (ni en donjon avec **Silencieux en donjon, en raid et en combat**), et une seule à la fois. Rien n'est écrit dans le chat.
+- **Hors de l'alliance :** un alt sans guilde, ou dans une autre guilde, peut aussi chercher un recruteur, si vous avez joué un personnage de l'alliance (même royaume et même faction) ces deux dernières semaines. Il ne fait qu'écouter : vous avez la fenêtre, mais les recruteurs ne vous voient pas, alors chuchotez-leur.
 
 ### Carte du monde
 
@@ -271,7 +275,7 @@ Le lien entre les guildes se fait une fois, par un officier de chaque guilde :
 
 ### Options
 
-Taille de la fenêtre, fenêtre de chat pour les lignes de La Taverne, bouton de la minicarte et son halo, les nouveaux groupes à signaler, les annonces de groupe des chefs, les sons, **Silencieux en donjon, en raid et en combat** (ni alerte ni son), le nom des donjons dans l'autre langue (anglais / français) dans les infobulles, la carte, le lynx en haut de la fenêtre, le lynx et le tag sur les lignes des alliés, et l'aide au relais de votre guilde. Le **Rapport d'erreurs** est en bas.
+Taille de la fenêtre, fenêtre de chat pour les lignes de La Taverne, bouton de la minicarte et son halo, les nouveaux groupes et activités à signaler, les annonces de groupe des chefs, les sons, **Silencieux en donjon, en raid et en combat** (ni alerte ni son), le nom des donjons dans l'autre langue (anglais / français) dans les infobulles, la carte, le lynx en haut de la fenêtre, le lynx et le tag sur les lignes des alliés, et l'aide au relais de votre guilde. Le **Rapport d'erreurs** est en bas.
 
 ### Compatible avec
 
