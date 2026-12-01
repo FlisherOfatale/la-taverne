@@ -96,6 +96,11 @@ passed: see "Done").
       or the second after the first is closed, never one replacing the other unread.
 
 ## 4. With a second player: later
+- [ ] A relay the allied guilds don't hear (can't be set up on purpose: watch for it). A
+      guildmate's relay page has the self-check "beacons come on the guild channel only": within
+      about a minute, one guildmate's page says "told ... the allied guilds don't hear them", the
+      holder gives the job up (reason "the allied guilds didn't hear it", for 10 min), and the
+      allied guilds see the new relay.
 - [ ] Map job, dots: on the allied side, a relayed dot's tooltip says "Shares through OpenMap · passed on by ...", it
       moves about every 30 s, and it's gone within ~10 s once that player stops sharing.
 - [ ] A chat line sent again (relay page, Your sending: "sent again" above 0): the allied side

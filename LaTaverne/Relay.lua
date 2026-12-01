@@ -24,8 +24,12 @@
 --          a claim as good as its own, and 2 s later applies the same order to the claims it
 --          heard (newest protocol, tier, held it lately, hash): the best one holds the job
 --          claim with ch = 1: "I'd be a much better relay" (challenge), only for the holder
---   hold   the holder's beacon, every 60 s (others count it gone after 150 s)
+--   hold   the holder's beacon, every 60 s (others count it gone after 150 s); un = 1: it
+--          follows "unseen" (older holders don't: they're never told)
 --   off    the holder gives the job up (why: logout, raid, off, instance, better...)
+--   unseen (guild channel only) h = the holder: its beacons reach me on the guild channel, never on
+--          the alliance channel, which works for me: the allied guilds don't hear it. The holder
+--          gives every job up, joins its alliance channel again, and doesn't claim for a while
 -- Two holders (they missed each other's claims): when one hears the other, the worse stops.
 --
 -- Chat job: every candidate keeps the guild lines of the last minute (three in a fight). The
@@ -89,6 +93,12 @@ local SLOW_PART = 1           -- a part held back this long before going out: co
 local EVENTS_MAX = 20         -- relay events kept for the relay page
 local LIVE_EVERY = 3          -- the relay page's refresh
 local BUSY_REST = 600         -- a job handed over for being too busy: not claimed back for this long
+-- (One table: this file's main chunk is near Lua 5.1's limit of 200 locals.)
+local UNSEEN = {
+    rest = 600,   -- told the allied guilds don't hear me: no job for this long
+    repeat_ = 300, -- a holder the allies don't hear: told again this often at most
+    spread = 5,   -- told after a random wait up to this: one guildmate says it, the others hear it
+}
 -- Map job
 local MAP_BATCH = 10          -- a batch at most this often (the steps below say who's in it)
 local MAP_MOVING = 30         -- a player passed on at most this often while moving...
@@ -139,6 +149,7 @@ local loggingOut = false -- the logout countdown: handed over, never claimed bac
 local newerRp, newerAt -- a higher relay protocol heard in my guild (and when): I step aside
 local NEWER_FOR = 600   -- ...until it hasn't been heard for this long (hellos repeat it every 4-4.5 min)
 local newerTold = false
+local unseenUntil -- my guildmates said the allied guilds don't hear me (op unseen): no job until then
 
 -- [job] = my view of that job in my guild.
 --   holding, since (server time), heldTier, lastHeld (GetTime, for "prev")
@@ -148,11 +159,12 @@ local newerTold = false
 --   electionStart, lastClaimHeard, askedAt, lastBeacon, lastAnswer, lastBeaconAgain
 --   betterSince, challenged: the challenge watch. report, since my last beacon: { sent (items),
 --   maxq, b (bytes), p (parts: one addon message each), th (parts throttled or refused) }
+--   unseenSaid: [holder key] = GetTime() a guildmate (me too) last said the allies don't hear it
 local jobs = {}
 local function NewReport() return { sent = 0, maxq = 0, b = 0, p = 0, th = 0 } end
 for _, job in ipairs(JOB_ORDER) do
     jobs[job] = { claims = {}, lastBeacon = 0, lastAnswer = 0, lastBeaconAgain = 0, challenged = 0,
-        report = NewReport() }
+        report = NewReport(), unseenSaid = {} }
 end
 
 -- Every guild's relays, as heard from beacons and releases (mine too):
@@ -209,6 +221,13 @@ local function CantReason(job)
     if not ns.db.relay.help then return "off" end
     if loggingOut then return "logout" end
     if not ns.Alliance:IsActive() then return "alliance" end
+    -- My guildmates said the allied guilds don't hear me (op unseen): my alliance channel looks
+    -- fine to me, but my messages don't arrive. Someone else, for a while. (Before the channel's
+    -- own reasons: Comm joins it again at once, the reason given is this one.)
+    if unseenUntil then
+        if GetTime() < unseenUntil then return "unseen" end
+        unseenUntil = nil
+    end
     if not ns.Comm:IsAllyReady() then return "channel" end
     -- Ready, but the health check says messages don't get through (Comm.lua): the allies wouldn't
     -- get what I relay. Someone else, until the channel is joined again.
@@ -532,7 +551,7 @@ local function Beacon(job)
     local report = st.report
     st.report = NewReport()
     SendRLY("hold", job, { tier = tier, since = st.since, sent = report.sent, mq = report.maxq,
-        b = report.b, p = report.p, th = report.th })
+        b = report.b, p = report.p, th = report.th, un = 1 })
     NoteStatus(ns.Guild:GetName(), job, { name = ns.FullName("player"), tier = tier, since = st.since, rp = RP })
 end
 
@@ -781,6 +800,20 @@ local function OnGuildRLY(sender, p)
     local key = ns.NameKey(sender)
     local rp = tonumber(p.rp) or 0
     Relay:NoteProtocol(rp, true)
+    if p.op == "unseen" then
+        local target = type(p.h) == "string" and ns.NameKey(p.h)
+        if not target then return end
+        st.unseenSaid[target] = GetTime() -- (said: the other guildmates don't say it again)
+        if target == MyKey() and st.holding then
+            -- TickJob gives every job up on the next tick (CantReason), and Comm joins the
+            -- alliance channel again.
+            unseenUntil = GetTime() + UNSEEN.rest
+            Record("relay unseen", "%s: %s says the allied guilds don't hear you: giving it up, joining the alliance channel again",
+                job, sender)
+            ns.Comm:AllyUnseen()
+        end
+        return
+    end
     local tier = ValidTier(p.tier)
     if p.op == "hold" then
         if not tier then return end
@@ -794,7 +827,8 @@ local function OnGuildRLY(sender, p)
             local mine = { key = MyKey(), tier = st.beaconTier or Tier(job) or 3, rp = RP, prev = true, rank = Rank(MyKey(), job) }
             if Better(other, mine) then
                 Release(job, "two holders", true)
-                st.holder = { name = sender, key = key, tier = tier, since = tonumber(p.since), rp = rp, heard = GetTime(), q = 0 }
+                st.holder = { name = sender, key = key, tier = tier, since = tonumber(p.since), rp = rp, heard = GetTime(), q = 0,
+                    un = p.un == 1 }
             else
                 -- (The self-check: the other one should stop once it hears me.)
                 local d = st.dualHeard
@@ -816,7 +850,8 @@ local function OnGuildRLY(sender, p)
         end
         local old = st.holder
         st.holder = { name = sender, key = key, tier = tier, since = tonumber(p.since), rp = rp, heard = GetTime(),
-            q = (old and old.key == key) and old.q or 0, lastLine = (old and old.key == key) and old.lastLine or nil }
+            q = (old and old.key == key) and old.q or 0, lastLine = (old and old.key == key) and old.lastLine or nil,
+            un = p.un == 1 }
         if st.free then CloseElection(job) end
         Changed()
     elseif p.op == "off" then
@@ -1740,6 +1775,36 @@ local function Check(kind, job, failing, fmt, ...)
     Record("relay self-check", fmt, ...)
 end
 
+-- My guild's holder isn't heard by the allied guilds (the "hidden" self-check): tell it, on the
+-- guild channel (op unseen), so it hands the job over and joins its alliance channel again. Only
+-- when my own alliance channel does reach my guild (a guildmate heard on it lately), and not
+-- while a Guild Info read is held back (the alliance key may be changing: the holder may already
+-- be on the new key's channel): otherwise the fault may be mine. Only a holder that follows it
+-- (un in its beacon). One guildmate says it: a random wait, then not if another one did, nor if
+-- the holder is heard on the alliance channel again meanwhile.
+local function TellUnseen(job, h)
+    local st = jobs[job]
+    local function Still()
+        local cur = st.holder
+        if st.holding or st.free or not cur or cur.key ~= h.key or not cur.un then return false end
+        local said = st.unseenSaid[h.key]
+        if said and GetTime() - said < UNSEEN.repeat_ then return false end
+        if SendingPaused() or ns.Alliance:IsInfoPending() or not ns.Comm:AllyHearsGuild() then return false end
+        local _, hidden = Relay:BeaconViaText(job, h.key, h.name)
+        return hidden
+    end
+    if st.unseenPending or not Still() then return end
+    st.unseenPending = true
+    C_Timer.After(math.random() * UNSEEN.spread, function()
+        st.unseenPending = false
+        if not Still() then return end
+        -- (Not sent: my guild channel isn't ready. Tried again on the next tick.)
+        if not ns.Comm:Send("RLY", { op = "unseen", j = job, h = h.name, rp = RP }, "ALERT", true) then return end
+        st.unseenSaid[h.key] = GetTime()
+        Note("%s: told %s the allied guilds don't hear them", job, h.name)
+    end)
+end
+
 local function SelfCheck(job)
     local st = jobs[job]
     local now = GetTime()
@@ -1773,6 +1838,7 @@ local function SelfCheck(job)
     Check("hidden", job, hidden,
         "self-check: %s: %s's beacons come on the guild channel only (the allied guilds may not see this relay)",
         job, h and h.name or "?")
+    if hidden then TellUnseen(job, h) end
 end
 
 local function Tick()
@@ -1935,7 +2001,7 @@ local WHY = {
     chat = "allied chat off", info = "Guild Info not read yet", officers = "turned off by the officers",
     broken = "alliance channel not working properly", newer = "a newer relay is in use", instance = "in an instance", raid = "in a raid group",
     away = "away", logout = "logged out", better = "a better relay took over", ["two holders"] = "another relay",
-    busy = "too busy", old = "La Taverne without the relay",
+    busy = "too busy", old = "La Taverne without the relay", unseen = "the allied guilds didn't hear it",
 }
 -- A reason code (CantReason, a release's why) as text for the player.
 function Relay.WhyText(why)

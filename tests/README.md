@@ -40,9 +40,11 @@ until it's understood.
 A `KNOWN` scenario shows something the relay doesn't handle yet. It's printed and never fails the
 run. Once the relay handles it, remove `known = true`, so it can't come back.
 
-- **Holder's alliance messages lost**: the holder's alliance channel looks fine, but its messages
-  don't arrive. Its own guild still hears it on the guild channel, so nobody takes over, and the
-  allied guilds see no relay for that guild.
+No `KNOWN` scenario at the moment. Outside what the simulator plays:
+
+- **Holder on an older version whose alliance messages are lost**: its guildmates tell a holder
+  the allied guilds don't hear it (`RLY unseen`) only when its beacon says it follows that
+  (`un`). An older holder keeps the job until it's updated, logs out or `/reload`s.
 
 ## Adding a scenario
 
