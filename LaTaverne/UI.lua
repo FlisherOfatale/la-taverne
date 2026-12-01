@@ -2987,12 +2987,13 @@ local function BuildCreateForm(parent)
     end
 
     function f:Reset()
+        -- (Leaving the zone field first: its Commit takes a zone being typed, cleared below.)
+        self.zone:ClearFocus()
         self.dungeon = nil
         self.activity = nil
         self.activityKey, self.activitySize, self.zoneID = nil, nil, nil
         self.title:SetText("")
         self.title:ClearFocus()
-        self.zone:ClearFocus()
         self.myRole = ns.Groups:GetLastRole() -- back to the role of my last group
         self.error = nil
         wipe(self.extra)

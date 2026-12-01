@@ -761,7 +761,8 @@ function Comm:CheckAllyHealth()
     -- (Told by my guildmates since my last rejoin: at once, it's new news.)
     local told = health.unseenAt and not (health.healAt and health.healAt >= health.unseenAt)
     if not told and health.healAt and now - health.healAt < HEAL_GAP then return end
-    health.heals = health.heals + 1
+    -- (A rejoin my guildmates asked for isn't one more failure of mine: not counted for the warning.)
+    if not told then health.heals = health.heals + 1 end
     health.healAt = now
     wipe(health.sends)
     -- (After the rejoin, the guildmates' silence counts from the new join only: readyAt.)
@@ -1232,7 +1233,8 @@ local allySerial = 0
 function Comm:SendAlly(msgType, payload, priority, noQueue, prefix, retry)
     if ns.reloadPending then return false end
     -- Watching with a borrowed setup: never a word on the alliance channel (nor queued for later).
-    if ns.Alliance:IsBorrowing() then return false end
+    -- (In the alliance now, before the borrowed setup is dropped: mine counts.)
+    if ns.Alliance:IsBorrowing() and not ns.Alliance:IsActive() then return false end
     payload = payload or {}
     payload.g = ns.Guild:GetName()
     payload.ver = ns.version

@@ -116,6 +116,9 @@ passed: see "Done").
       or the second after the first is closed, never one replacing the other unread.
 
 ## 4. With a second player: later
+- [ ] Activity handed to a player on 1.5.0 (lead passed in the party): known, their version can't
+      be changed; it posts it again as a 5-player "Other (see note)" group, no title or zone. See
+      what they get, and whether the group still shows sensibly on this version's side.
 - [ ] A relay the allied guilds don't hear (can't be set up on purpose: watch for it). A
       guildmate's relay page has the self-check "beacons come on the guild channel only": within
       about a minute, one guildmate's page says "told ... the allied guilds don't hear them", the
