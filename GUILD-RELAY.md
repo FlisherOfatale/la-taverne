@@ -45,6 +45,15 @@ and (map job) the map positions of members without La Taverne who share them thr
   starts again. Challenge (`ch = 1`): a candidate 2 tiers better than the holder for 2 min asks
   for it. Two holders: the worse one (by their last beacons) stops silently; the other beacons at
   once and again 2 s later, so its beacon is the last everyone hears.
+- **Holder the allies don't hear**: its beacons reach its guildmates on the guild channel, and
+  three in a row never on the alliance channel (its channel looks fine to it, the messages don't
+  arrive). A guildmate whose own alliance channel hears the guild says so on the guild channel
+  (`RLY unseen`, one guildmate, at most every 5 min; not while its Guild Info read is held back,
+  the key may be changing): the holder gives every job up, joins the alliance channel again, and
+  claims nothing for 10 min. Only holders whose beacon has `un = 1` are told (older ones ignore
+  it and keep the job). Comm's health check also counts a channel as broken when nothing at all
+  came on it for 10 min since the join (no own message back, no guildmate) while guildmates are
+  heard on the guild channel.
 - **Chat job**: every candidate keeps the guild lines of the last 60 s (40 lines; 180 s / 100
   in or after a fight). A line is covered by the author's own `CHAT` or any `RCHAT` (same author,
   same text key, within 10 s; or, if no text matches, the author's oldest owed line within 10 s:

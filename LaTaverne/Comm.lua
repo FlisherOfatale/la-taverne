@@ -485,6 +485,7 @@ local function Probe(ch)
             if ch.lost then Comm:LogNote("back in " .. ch.name) end
             ch.ready, ch.lost = true, nil
             ch.readyAt = GetTime()
+            if ch.role == "ally" then Comm:AllyJoined() end
             HideChannel(ch.name)
             FlushQueue()
             Comm:LeaveStrayChannels()
@@ -665,6 +666,12 @@ end
 --   offline);
 -- - my own messages: the game hands my channel messages back to me. Once I've seen that happen,
 --   ECHO_MISSES sends in a row not back after ECHO_WAIT: I'm not really in the channel.
+-- Both need something to have come on it first. Broken from the join on, two more signs:
+-- - nothing at all on it for SILENT_FOR since I joined (none of my own messages back, no
+--   guildmate) while two or more guildmates are heard on the guild channel (what came on it is
+--   forgotten at each join: Comm:AllyJoined);
+-- - my guildmates tell me they don't hear my relay beacons on it (Relay.lua, op unseen): joined
+--   again at once, even if it was a moment ago (new news).
 -- Either one: leave and join again (note in the message log). Still wrong after that: one chat
 -- line, once a session, that a /reload or a game restart fixes it.
 local SILENT_FOR = 600      -- no guildmate on the alliance channel for this long (seconds)
@@ -672,7 +679,7 @@ local SILENT_MIN = 2        -- guildmates heard on the guild channel meanwhile, 
 local ECHO_WAIT, ECHO_MISSES = 20, 3
 local HEAL_GAP = 600        -- at most one rejoin this often
 local health = { guild = {}, ally = {}, sends = {}, echoSeen = false, lastEcho = 0, healAt = nil, heals = 0, warned = false,
-    broken = false }
+    broken = false, unseenAt = nil }
 
 -- A guildmate's message on the guild channel / their copy on the alliance channel.
 local function NoteGuildHeard(sender)
@@ -705,6 +712,10 @@ local function ChannelSickness(ch, now)
         end
         if missed >= ECHO_MISSES then return format("%d of my messages never came back", missed) end
     end
+    -- My guildmates don't hear me on it (Comm:AllyUnseen), and I haven't joined again since.
+    if health.unseenAt and not (health.healAt and health.healAt >= health.unseenAt) then
+        return "my guildmates don't hear my relay on it"
+    end
     -- My guildmates heard on the guild side, none on the alliance side.
     if ns.Guild:IsSandbox() or not ch.readyAt or now - ch.readyAt < SILENT_FOR then return nil end
     local lastAlly, expected = 0, 0
@@ -716,6 +727,17 @@ local function ChannelSickness(ch, now)
     if expected >= SILENT_MIN and now - lastAlly >= SILENT_FOR then
         return format("%d guildmates heard on the guild channel, none of them on the alliance channel for %d min",
             expected, math.floor((now - lastAlly) / 60))
+    end
+    -- Nothing at all since I joined: not one of my own messages back, no guildmate.
+    if not health.echoSeen and next(health.ally) == nil then
+        local onGuild = 0
+        for _, t in pairs(health.guild) do
+            if now - t < SILENT_FOR then onGuild = onGuild + 1 end
+        end
+        if onGuild >= SILENT_MIN then
+            return format("%d guildmates heard on the guild channel, nothing at all on the alliance channel since I joined",
+                onGuild)
+        end
     end
     return nil
 end
@@ -733,7 +755,9 @@ function Comm:CheckAllyHealth()
         if health.healAt and now - health.healAt >= SILENT_FOR then health.heals = 0 end
         return
     end
-    if health.healAt and now - health.healAt < HEAL_GAP then return end
+    -- (Told by my guildmates since my last rejoin: at once, it's new news.)
+    local told = health.unseenAt and not (health.healAt and health.healAt >= health.unseenAt)
+    if not told and health.healAt and now - health.healAt < HEAL_GAP then return end
     health.heals = health.heals + 1
     health.healAt = now
     wipe(health.sends)
@@ -749,6 +773,31 @@ end
 -- The health check found the alliance channel broken (and it isn't joined again yet).
 function Comm:AllyLooksBroken()
     return health.broken
+end
+
+-- My guildmates say the allied guilds don't hear my relay (Relay.lua, op unseen): broken, for
+-- the health check, until it has joined again: now, or after the fight.
+function Comm:AllyUnseen()
+    health.unseenAt = GetTime()
+    Comm:CheckAllyHealth()
+end
+
+-- The alliance channel (re)joined and ready (Probe): what came on the one before says nothing
+-- about this one.
+function Comm:AllyJoined()
+    health.echoSeen, health.lastEcho = false, 0
+    wipe(health.ally)
+    wipe(health.sends)
+end
+
+-- A guildmate heard on the alliance channel lately: mine does reach my guild. (Relay.lua tells my
+-- guild's holder the allies don't hear it only then: otherwise the fault may be mine.)
+function Comm:AllyHearsGuild()
+    local now = GetTime()
+    for _, t in pairs(health.ally) do
+        if now - t < SILENT_FOR then return true end
+    end
+    return false
 end
 
 -- For /taverne ally.

@@ -241,6 +241,10 @@ local function NewComm(c)
     function comm:WatchParts() end
     function comm:IsAllyReady() return c.allyReady end
     function comm:AllyLooksBroken() return c.faults.allyLooksBroken or false end
+    -- (Comm.lua: a guildmate heard on the alliance channel lately. Here: what it estimates.)
+    function comm:AllyHearsGuild() return c.allyReady and not c.faults.allyInLost or false end
+    -- (Comm.lua joins the alliance channel again. Here the fault stays: counted only.)
+    function comm:AllyUnseen() c.unseenTold = (c.unseenTold or 0) + 1 end
     function comm:LogNote(text, unusual)
         c.notes[#c.notes + 1] = string.format("%.1f %s%s", w.now, unusual and "!! " or "", text)
         if #c.notes > 400 then table.remove(c.notes, 1) end
@@ -350,6 +354,7 @@ local function NewNs(c)
     ns.Alliance = Strict("Alliance", {
         IsActive = function() return true end,
         IsInfoKnown = function() return true end,
+        IsInfoPending = function() return false end,
         RelayAllows = function() return not c.officersOff end,
         GetGuilds = function() return Guilds() end,
         IsAllied = function(_, name) return w.guilds[name] ~= nil end,

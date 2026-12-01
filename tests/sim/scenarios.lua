@@ -339,16 +339,43 @@ S[#S + 1] = { name = "self-check sees a holder unseen by the allies",
         return fails, rec
     end }
 
-S[#S + 1] = { name = "holder's alliance messages lost", known = true,
-    about = "the relay's alliance channel looks fine but its messages never arrive: its guild hears it "
-        .. "(guild channel), the allied guilds don't, and nobody takes over",
+S[#S + 1] = { name = "holder's alliance messages lost",
+    about = "the relay's alliance channel looks fine but its messages never arrive: its guildmates tell it "
+        .. "(guild channel), it hands the job over, and another guildmate relays",
     run = function(seed, opts)
         local w, rec = Settled(seed, opts)
         local h = Holder(w, "Alpha", "chat")
         if not h then return { "Alpha chat: no holder after 4 minutes" }, rec end
         h.faults.allyOutLost = true
+        w:Run(900)
+        -- Three beacons without their alliance copy (3-4 min), told, an election: then a relay the
+        -- allies hear. The old one stays out for 10 min (it was told: no claim meanwhile).
+        local fails = Check(rec, { hidden = 300, selfChecks = true }, { Alpha = true })
+        if not h.unseenTold then fails[#fails + 1] = h.name .. ": never told the allies don't hear it" end
+        if h:Holding("chat") or h:Holding("map") then fails[#fails + 1] = h.name .. ": still holds a job" end
+        return fails, rec
+    end }
+
+S[#S + 1] = { name = "guildmate hears nothing on the alliance channel",
+    about = "one guildmate's alliance channel gets nothing: its self-check sees the relay unseen, but it "
+        .. "doesn't hear any guildmate there either, so it doesn't tell the relay to stop",
+    run = function(seed, opts)
+        local w, rec = Settled(seed, opts)
+        local h = Holder(w, "Alpha", "chat")
+        if not h then return { "Alpha chat: no holder after 4 minutes" }, rec end
+        for _, c in ipairs(w:Online("Alpha")) do
+            if c ~= h and not c:Holding("map") then
+                c.faults.allyInLost = true
+                break
+            end
+        end
         w:Run(600)
-        return Check(rec, { hidden = 160, selfChecks = true }, { Alpha = true }), rec
+        -- (Beta's relay is unseen by that guildmate: Alpha only. The gap: the first election.)
+        local fails = Check(rec, { dual = 0, gap = 25, hidden = 15, changes = 0, selfChecks = true }, { Alpha = true })
+        for _, c in ipairs(w:Online()) do
+            if c.unseenTold then fails[#fails + 1] = c.name .. ": told the allies don't hear it" end
+        end
+        return fails, rec
     end }
 
 return S

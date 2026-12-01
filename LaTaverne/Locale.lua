@@ -956,6 +956,7 @@ if GetLocale() == "frFR" then
     L["no alliance"] = "pas d'alliance"
     L["alliance channel not ready"] = "canal de l'alliance pas prêt"
     L["alliance channel not working properly"] = "canal de l'alliance qui fonctionne mal"
+    L["the allied guilds didn't hear it"] = "les guildes alliées ne l'entendaient pas"
     L["allied chat off"] = "chat allié désactivé"
     L["Guild Info not read yet"] = "informations de guilde pas encore lues"
     L["turned off by the officers"] = "désactivé par les officiers"
@@ -1029,6 +1030,8 @@ if GetLocale() == "frFR" then
     L["%s missed a line from %s: sent it"] = "%s a manqué une ligne de %s : envoyée"
     L["%s: %s is tier %d, I'm %d: asking for it"] = "%s : %s est au rang %d, moi %d : je le demande"
     L["busy: %d%% of the game's limit for %d s"] = "occupé : %d %% de la limite du jeu pendant %d s"
+    L["%s: told %s the allied guilds don't hear them"] = "%s : dit à %s que les guildes alliées ne l'entendent pas"
+    L["%s: %s says the allied guilds don't hear you: giving it up, joining the alliance channel again"] = "%s : %s dit que les guildes alliées ne vous entendent pas : vous le laissez et rejoignez le canal de l'alliance"
     -- Relay self-checks (events, and the report's line)
     L["self-check: %s: you hold it, and an election is open or another holder is named"] = "auto-vérification : %s : vous le tenez, et une élection est en cours ou un autre relais est nommé"
     L["self-check: %s: your beacon is %d s late"] = "auto-vérification : %s : votre balise a %d s de retard"
