@@ -12,6 +12,10 @@
 -- theirs). Only those guilds' recruiters show it.
 -- Popup: the one looking is told when a recruiter of one of those guilds becomes available, and
 -- again when that recruiter comes out of a dungeon. Never during a fight, one popup at a time.
+-- Watching: a character outside the alliance (often the alt that wants to move) looks too, with
+-- the setup another character of mine saved (Alliance.lua). It hears the recruiters and gets the
+-- popup, but sends nothing: their recruiters don't see it, it whispers them. A request is shown
+-- (and can be stopped) on any character that has one, alliance or not.
 --
 -- Messages (the sender's guild comes with every allied message):
 --   RCT       recruiter -> alliance and own guild   available to recruit: inst (in a dungeon), class, level
@@ -98,9 +102,31 @@ function Recruit:CanRecruit()
     return false
 end
 
--- Recruiting needs the alliance (the candidates are in the allied guilds).
+-- Recruiting needs the alliance (the candidates are in the allied guilds), or a setup borrowed
+-- to watch (Alliance.lua). A request on: always, so that it can be stopped. One too old to
+-- borrow: the page says how to refresh it.
 function Recruit:IsAvailable()
-    return ns.Alliance:IsActive()
+    return ns.Alliance:IsActive() or ns.Alliance:IsBorrowing() or self:GetJoin() ~= nil
+        or ns.Alliance:GetStaleBorrow() ~= nil
+end
+
+-- May I recruit here: may invite, and my guild is in an alliance (an outside guild isn't the
+-- alliance's business).
+function Recruit:CanRecruitHere()
+    return ns.Alliance:IsActive() and self:CanRecruit()
+end
+
+-- Looking from outside the alliance, with a borrowed setup: heard, but not seen.
+function Recruit:IsWatching()
+    return not ns.Alliance:IsActive() and ns.Alliance:IsBorrowing()
+end
+
+-- A recruiter's mark, as vouching gives it; watching, one not seen in their guild by one of my
+-- characters is "not checked yet" (nobody could be asked).
+function Recruit.Mark(e)
+    local mark = ns.Vouch and ns.Vouch:Mark(e.name) or ""
+    if mark == "" and e.unchecked then mark = " |cffff9900(" .. L["not checked yet"] .. ")|r" end
+    return mark
 end
 
 function Recruit:IsRecruiting()
@@ -130,9 +156,11 @@ function Recruit.Wants(j, guild)
 end
 local Wants = Recruit.Wants
 
--- A guild I can look for a recruiter of: one of the alliance, mine included.
+-- A guild I can look for a recruiter of: one of the alliance, mine included; watching, one of
+-- the borrowed setup.
 local function InAlliance(name)
-    return ns.Alliance:IsActive() and (ns.Alliance:IsAllied(name) or ns.Guild:IsMyGuild(name)) and true or false
+    if not ns.Alliance:IsActive() then return ns.Alliance:IsBorrowedGuild(name) end
+    return (ns.Alliance:IsAllied(name) or ns.Guild:IsMyGuild(name)) and true or false
 end
 
 -- The guilds of my request still in the alliance: those it goes out to.
@@ -218,7 +246,7 @@ end
 -- Start (or change) my candidacy. guilds: a list of guild names (or one name). keep: until I
 -- turn it off (true) or this session only. Returns ok, error text.
 function Recruit:SetJoin(guilds, note, keep)
-    if not ns.Alliance:IsActive() then return false, L["Recruiting needs a Guild Alliance."] end
+    if not (ns.Alliance:IsActive() or ns.Alliance:IsBorrowing()) then return false, L["Recruiting needs a Guild Alliance."] end
     local to, seen = {}, {}
     for _, g in ipairs(type(guilds) == "table" and guilds or { guilds }) do
         if type(g) == "string" and InAlliance(g) and not seen[strtrim(g):lower()] then
@@ -233,6 +261,7 @@ function Recruit:SetJoin(guilds, note, keep)
         from = ns.Guild:GetName() }
     Store().join = j
     self:Broadcast()
+    ns.Alliance:UpdateWatch() -- (watching: on the channel while it's on)
     -- Recruiters already available of a guild just added: told at once.
     for _, e in pairs(recruiters) do
         if Wants(j, e.guild) and not Wants(old, e.guild) then Recruit.Announce(e, true) end
@@ -245,6 +274,7 @@ function Recruit:StopJoin(reason)
     if not Store().join then return end
     Store().join = nil
     self:Broadcast()
+    ns.Alliance:UpdateWatch()
     if reason then ns.Print(reason) end
     Changed()
 end
@@ -337,7 +367,7 @@ local function ShowFound()
     local names = {}
     for i, e in ipairs(list) do
         -- (the vouching mark, as on the page: a guild not checked yet doesn't pass for a real one)
-        names[i] = e.name .. (ns.Vouch and ns.Vouch:Mark(e.name) or "")
+        names[i] = e.name .. Recruit.Mark(e)
             .. (oneGuild and "" or (" (" .. GuildLabel(e.guild) .. ")"))
             .. (e.inst and (" |cff808080(" .. L["in a dungeon"] .. ")|r") or "")
         announced[e.key] = GetTime()
@@ -441,6 +471,8 @@ local function OnRecruiter(sender, p, isSelf, scope)
     local old = recruiters[key]
     local e = { key = key, name = sender, guild = guild, tag = ns.Alliance:GetTag(guild), inst = p.inst and true or nil,
         seen = GetServerTime() }
+    -- (watching: nobody could be asked about them, see Recruit.Mark)
+    if Recruit:IsWatching() and ns.Vouch and ns.Vouch:Peek(sender, guild) ~= "confirmed" then e.unchecked = true end
     Looks(e, p)
     recruiters[key] = e
     -- A guild I look for a recruiter of: one who just became available, or came out of a dungeon.
@@ -556,7 +588,7 @@ local function CheckJoined()
     if not j then return end
     for _, g in ipairs(j.to) do
         if ns.Guild:IsMyGuild(g) and not SameGuild(j.from, g) then
-            Recruit:StopJoin(format(L["You're in %s now: you're no longer looking for a guild."], GuildLabel(g)))
+            Recruit:StopJoin(format(L["You're in %s now: you're no longer looking for a recruiter."], GuildLabel(g)))
             return
         end
     end
@@ -613,9 +645,18 @@ function Recruit:OnLogin()
     end)
 end
 
--- /taverne recruit [on | off]: turn recruiting on or off, or list what's heard (tests).
+-- /taverne recruit [on | off | stop]: turn recruiting on or off, stop looking for a recruiter
+-- (any character, alliance or not), or list what's heard (tests).
 ns.commands.recruit = function(arg)
     arg = strtrim(arg or ""):lower()
+    if arg == "stop" then
+        if Recruit:GetJoin() then
+            Recruit:StopJoin(L["You're no longer looking for a recruiter."])
+        else
+            ns.Print(L["Not looking for a recruiter."])
+        end
+        return
+    end
     if arg == "on" or arg == "off" then
         if not Recruit:SetRecruiting(arg == "on", true) then ns.Print(L["Only members who may invite to the guild can recruit."]) end
         return
@@ -629,7 +670,8 @@ ns.commands.recruit = function(arg)
         for i, g in ipairs(j.to) do labels[i] = GuildLabel(g) end
         ns.Print(format(L["Looking for a recruiter of %s (%s)%s"], table.concat(labels, ", "),
             j.keep and L["until I turn it off"] or L["this session only"],
-            Recruit:IsJoinSent() and "" or (", " .. L["not sent: not a guild of the alliance"])))
+            not Recruit:IsJoinSent() and (", " .. L["not sent: not a guild of the alliance"])
+            or Recruit:IsWatching() and (", " .. L["watching: their recruiters don't see you"]) or ""))
     else
         ns.Print(L["Not looking for a recruiter."])
     end

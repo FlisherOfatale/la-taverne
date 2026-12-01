@@ -315,7 +315,9 @@ end
 -- Hidden channels -------------------------------------------------------------------
 -- A channel is { role, name, password, ready, failed, tries, expires }.
 -- Roles: "sandbox" (test channel), "ally" (current alliance channel), "allyOld" (previous
--- alliance channel, kept for a few minutes after a key change so nothing is lost meanwhile).
+-- alliance channel, kept for a few minutes after a key change so nothing is lost meanwhile),
+-- "watch" (a character outside the alliance looking for a recruiter, with the setup another
+-- character of mine saved: listen-only, see OnWatchAddon and Alliance.lua).
 
 local channels = {}
 
@@ -1179,6 +1181,8 @@ local allySerial = 0
 -- Comm.RECIPE_PREFIX for the recipes, nil otherwise. retry: send it once more if the game's channel throttle refuses it (chat lines).
 function Comm:SendAlly(msgType, payload, priority, noQueue, prefix, retry)
     if ns.reloadPending then return false end
+    -- Watching with a borrowed setup: never a word on the alliance channel (nor queued for later).
+    if ns.Alliance:IsBorrowing() then return false end
     payload = payload or {}
     payload.g = ns.Guild:GetName()
     payload.ver = ns.version
@@ -1240,20 +1244,30 @@ end
 -- Last channel check seen, for /taverne ally status (how the game reports the channel).
 Comm.lastAllyCheck = nil
 
--- True when an addon message came through one of our alliance channels.
-local function FromAllyChannel(target, localID, channelName)
+-- The role of the channel of mine an addon message came through, or nil. (One name can have
+-- two roles in sandbox tests: an alliance one first.)
+local function ChannelRole(target, localID, channelName)
     local candidates = { target, channelName }
     if localID and tonumber(localID) and tonumber(localID) > 0 then
         local _, name = GetChannelName(tonumber(localID))
         candidates[#candidates + 1] = name
     end
+    local found
     for _, value in ipairs(candidates) do
         if type(value) == "string" and value ~= "" then
-            local ch = ChannelByName(value)
-            if ch and (ch.role == "ally" or ch.role == "allyOld") then return true end
+            for _, ch in ipairs(SameChannel(value)) do
+                if ch.role == "ally" or ch.role == "allyOld" then return ch.role end
+                found = found or ch.role
+            end
         end
     end
-    return false
+    return found
+end
+
+-- True when an addon message came through one of our alliance channels.
+local function FromAllyChannel(target, localID, channelName)
+    local role = ChannelRole(target, localID, channelName)
+    return role == "ally" or role == "allyOld"
 end
 
 local partial = {} -- [sender#channel] = { text, time }
@@ -1343,12 +1357,45 @@ local function OnAllyMessage(text, sender)
 
 end
 
+-- Watching (Alliance.lua): on the alliance channel with a setup another character of mine saved,
+-- outside the alliance. Only who's available to recruit is heard, from a guild of that setup,
+-- in one part (they're small); everything else is dropped unread, so nothing reacts by sending.
+-- Vouching: no question asked (it would be a message); what my characters saw decides, and a
+-- recruiter seen in another guild is dropped.
+local WATCH_TYPES = { RCT = true, RCT_OFF = true }
+local function OnWatchAddon(prefix, message, sender)
+    if prefix ~= ALLY_PREFIX or type(message) ~= "string" or type(sender) ~= "string" then return end
+    if ns.IsMe(sender) or message:sub(1, 1) ~= "0" then return end
+    local text = message:sub(2)
+    local ok, protocol, msgType, payload = AceSerializer:Deserialize(text)
+    if not ok or not WATCH_TYPES[msgType] or type(payload) ~= "table" then return end
+    local guild = payload.g
+    if not ns.Alliance:IsBorrowedGuild(guild) then
+        Comm.stats.rejected = Comm.stats.rejected + 1
+        Trace("in", "ally", msgType, sender, #text, "rejected: guild not allied (watching)", payload, "guild not allied")
+        return
+    end
+    if AlreadySeen(sender, payload.n) then return end
+    if ns.Vouch and ns.Vouch:Peek(sender, guild) == "denied" then
+        Comm.stats.rejected = Comm.stats.rejected + 1
+        Trace("in", "ally", msgType, sender, #text, "dropped: seen in another guild (watching)", payload, "denied sender")
+        return
+    end
+    Comm.stats.received = Comm.stats.received + 1
+    Dispatch("ally", msgType, sender, payload, protocol, #text)
+end
+
 local function OnAllyAddon(prefix, message, distribution, sender, target, zoneChannelID, localID, channelName)
     if not ALLY_PREFIXES[prefix] then return end
     if distribution ~= "CHANNEL" then return end
     -- Held ones first, once my alliance channel is set up.
     if not replaying and #earlyAlly > 0 and channels.ally then ReplayAlly() end
-    local fromOurs = FromAllyChannel(target, localID, channelName)
+    local role = ChannelRole(target, localID, channelName)
+    if role == "watch" then
+        OnWatchAddon(prefix, message, sender)
+        return
+    end
+    local fromOurs = role == "ally" or role == "allyOld"
     Comm.lastAllyCheck = { target = target, localID = localID, channelName = channelName, ok = fromOurs }
     -- From a La Taverne alliance channel before mine is set up (just after login): held.
     if not fromOurs and not channels.ally and Early() then

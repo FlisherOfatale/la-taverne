@@ -84,10 +84,10 @@ The guilds talk over a hidden channel.
 
 ### Recruiting
 
-For moving a character, often an alt, from one guild of the alliance to another. The tab only shows when your guild is part of a Guild Alliance. Its page has recruiting for your guild on top and looking to join a guild below.
+For moving a character, often an alt, from one guild of the alliance to another. The tab only shows when your guild is part of a Guild Alliance. Its page has recruiting for your guild on top and looking for a recruiter below.
 
 - **Available to recruit:** members who may invite to their guild tick it, until they log out (a `/reload` keeps it). When they log in, La Taverne asks whether they're available: **Yes**, **No**, or **Don't ask again** (until they tick it themselves). In a dungeon they stay available, marked "in a dungeon".
-- **Looking to join a guild:** tick one or more guilds of the alliance (your own too, to find one of its recruiters), add a note if you like, and choose whether it lasts until you turn it off or for this session only. Only the guilds you tick see it. Once started, ticking or unticking a guild changes it at once, and it ends by itself once you've joined one of them.
+- **Looking for a recruiter:** tick one or more guilds of the alliance (your own too, to find one of its recruiters), add a note if you like, and choose whether it lasts until you turn it off or for this session only. Only the guilds you tick see it. Once started, ticking or unticking a guild changes it at once, and it ends by itself once you've joined one of them.
 - A popup tells you when a recruiter of one of those guilds becomes available, and again when they come out of a dungeon: whisper them, and you arrange the rest together, invitation included. Recruiters get no popup: they see who's looking in a list at the top of the page, with **Whisper**.
 - The popup never shows during a fight (nor in dungeons with **Quiet in dungeons, raids and combat**), and one at a time. Nothing is written in chat.
 
@@ -233,10 +233,10 @@ Les guildes communiquent par un canal caché.
 
 ### Recrutement
 
-Pour passer un personnage, souvent un alt, d'une guilde de l'alliance à une autre. L'onglet n'apparaît que si votre guilde fait partie d'une Alliance de guildes. Sa page présente le recrutement pour votre guilde en haut, et rejoindre une guilde en dessous.
+Pour passer un personnage, souvent un alt, d'une guilde de l'alliance à une autre. L'onglet n'apparaît que si votre guilde fait partie d'une Alliance de guildes. Sa page présente le recrutement pour votre guilde en haut, et la recherche d'un recruteur en dessous.
 
 - **Disponible pour recruter :** les membres qui peuvent inviter dans leur guilde le cochent, jusqu'à leur déconnexion (un `/reload` le garde). À la connexion, La Taverne leur demande s'ils sont disponibles : **Oui**, **Non**, ou **Ne plus demander** (jusqu'à ce qu'ils le cochent eux-mêmes). En donjon, ils restent disponibles, marqués « en donjon ».
-- **Rejoindre une guilde :** cochez une ou plusieurs guildes de l'alliance (la vôtre aussi, pour trouver un de ses recruteurs), ajoutez une note si vous voulez, et choisissez si ça dure jusqu'à ce que vous l'arrêtiez ou pour cette session seulement. Seules les guildes cochées le voient. Une fois lancé, cocher ou décocher une guilde le change tout de suite, et ça s'arrête tout seul une fois l'une d'elles rejointe.
+- **Chercher un recruteur :** cochez une ou plusieurs guildes de l'alliance (la vôtre aussi, pour trouver un de ses recruteurs), ajoutez une note si vous voulez, et choisissez si ça dure jusqu'à ce que vous l'arrêtiez ou pour cette session seulement. Seules les guildes cochées le voient. Une fois lancé, cocher ou décocher une guilde le change tout de suite, et ça s'arrête tout seul une fois l'une d'elles rejointe.
 - Une fenêtre vous prévient quand un recruteur de l'une de ces guildes devient disponible, et de nouveau quand il sort d'un donjon : chuchotez-lui, et vous arrangez le reste ensemble, invitation comprise. Les recruteurs n'ont pas de fenêtre : ils voient qui cherche dans une liste en haut de la page, avec **Chuchoter**.
 - Cette fenêtre n'apparaît jamais en combat (ni en donjon avec **Silencieux en donjon, en raid et en combat**), et une seule à la fois. Rien n'est écrit dans le chat.
 

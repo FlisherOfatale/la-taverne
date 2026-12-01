@@ -4963,13 +4963,20 @@ for _, section in ipairs(SECTIONS) do
     for _, page in ipairs(section.pages) do sectionOf[page] = section end
 end
 
+-- No guild (outside test mode): groups, availability, the alliance, professions and
+-- auto-invite all go through a guild. Only recruiting (looking from outside the alliance,
+-- Recruit.lua) and the options stay.
+local GUILDLESS_PAGES = { recruiting = true, options = true }
+
 local function PageAllowed(page)
+    if not ns.Guild:InGuild() and not GUILDLESS_PAGES[page] then return false end
     if page == "officers" then return ns.Guild:IsOfficer() and true or false end
     if page == "debug" then return ns.Guild:IsSandbox() and true or false end
     if page == "autoinvite" or page == "autoinviteSettings" then return ns.Invites:IsAllowed() end
-    -- Advanced mode, or opened by /taverne relay (until another page is shown).
-    if page == "relay" then return (ns.db.advanced or UI.relayAsked) and true or false end
-    -- Recruiting: between the guilds of an alliance only.
+    -- Advanced mode with an alliance (the relay is for the allied guilds), or opened by
+    -- /taverne relay (until another page is shown).
+    if page == "relay" then return ((ns.db.advanced and ns.Alliance:IsActive()) or UI.relayAsked) and true or false end
+    -- Recruiting: between the guilds of an alliance, or looking from outside it (Recruit.lua).
     if page == "recruiting" then return ns.Recruit:IsAvailable() and true or false end
     return true
 end
@@ -5316,7 +5323,13 @@ local function Fallback(page)
             if s.key == section.beside then visible = VisiblePages(s) end
         end
     end
-    return visible[1] or "browse"
+    if visible[1] then return visible[1] end
+    if PageAllowed("browse") then return "browse" end
+    -- (no guild: the first page left, Recruiting or Options)
+    for _, s in ipairs(SECTIONS) do
+        if not s.tool and VisiblePages(s)[1] then return VisiblePages(s)[1] end
+    end
+    return "options"
 end
 
 local wasInGroup -- in a group of the finder at the last refresh (nil before the first one)
