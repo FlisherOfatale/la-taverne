@@ -330,8 +330,13 @@ function Alliance:IsAllied(guildName)
     return config.guilds[strtrim(guildName):lower()] ~= nil
 end
 
+local borrowed -- (watching, below: the setup another character of mine saved, or nil)
+
+-- (A guild of the setup borrowed for watching too: its recruiters are named with their tag.)
 function Alliance:GetTag(guildName)
-    local entry = type(guildName) == "string" and config.guilds[strtrim(guildName):lower()]
+    if type(guildName) ~= "string" then return nil end
+    local lname = strtrim(guildName):lower()
+    local entry = config.guilds[lname] or (borrowed and borrowed.guilds[lname])
     return entry and entry.tag or nil
 end
 
@@ -343,10 +348,10 @@ function Alliance:GetGuilds()
 end
 
 -- The guilds in the Guild Info's order (its LT:g lines), not by name. A setup saved by an older
--- version has no order: by name then.
-function Alliance:GetGuildsInOrder()
+-- version has no order: by name then. guilds: another setup's (the borrowed one), or mine.
+function Alliance:GetGuildsInOrder(guilds)
     local list = {}
-    for _, entry in pairs(config.guilds) do list[#list + 1] = entry end
+    for _, entry in pairs(guilds or config.guilds) do list[#list + 1] = entry end
     table.sort(list, function(a, b)
         local oa, ob = tonumber(a.order) or math.huge, tonumber(b.order) or math.huge
         if oa ~= ob then return oa < ob end
@@ -401,8 +406,14 @@ local function ActiveIn(cfg)
     return false
 end
 
--- Re-read the Guild Info and follow any change (called at login and on guild updates).
+-- Re-read the Guild Info and follow any change (called at login and on guild updates), then
+-- whether to watch (below).
 function Alliance:Refresh()
+    self:RefreshSetup()
+    self:UpdateWatch()
+end
+
+function Alliance:RefreshSetup()
     if not ns.Comm:IsLoggedIn() then return end
     local read -- the setup just read (nil: nothing new read)
     if not ns.Guild:InGuild() then
@@ -452,8 +463,11 @@ function Alliance:Refresh()
         config = read
         infoKnown = true
         if ns.Guild:InGuild() and not ns.Guild:IsSandbox() then
+            -- (at, realm, faction: for my other characters watching with it, below)
             SavedSetup().alliance = { guild = ns.Guild:GetName(), guilds = config.guilds, key = config.key,
-                autoInvite = config.autoInvite, relay = config.relay }
+                autoInvite = config.autoInvite, relay = config.relay, at = GetServerTime(),
+                realm = GetRealmName and GetRealmName() or nil,
+                faction = UnitFactionGroup and UnitFactionGroup("player") or nil }
         end
     end
 
@@ -505,6 +519,130 @@ function Alliance:Refresh()
     Alliance:Changed()
 end
 
+-- Watching ------------------------------------------------------------------------------------
+-- A character outside the alliance (no guild, or a guild with no alliance of its own) may look
+-- for a recruiter of an allied guild (Recruit.lua) with the setup another character of mine
+-- saved, in the same realm and faction, less than BORROW_MAX_AGE ago. That person is in the
+-- alliance through that character: knowing the key is still being in one of the guilds.
+-- While its request is on, it joins the alliance channel as "watch" (Comm.lua): it only hears
+-- who's available to recruit, and sends nothing at all. IsActive() stays false, so everything
+-- else (allied chat, map, relay, groups, recipes, vouching) stays off.
+-- A character found out of the alliance (a Guild Info read without it, or no guild for a while)
+-- forgets its own setup: it is never lent once that character has left.
+-- A key changed by the officers since: that channel goes quiet, until that character logs in
+-- again. Setups saved by versions before this one have no date: not used.
+local BORROW_MAX_AGE = 14 * 24 * 3600
+local stale         -- the newest setup too old to use: { by, at }, or nil
+local watchSig = ""
+local GUILDLESS_CONFIRM = 10 -- seconds of "no guild" before it's believed (see UpdateWatch)
+local guildlessSince, confirmPending
+
+-- The setup to borrow (another character's, never this one's: a character that left or was put
+-- out of the alliance keeps its own), and the newest one too old to use. A request on: the
+-- newest setup naming all its guilds first.
+local function PickBorrowed()
+    local me = ns.FullName("player")
+    local realm = GetRealmName and GetRealmName()
+    local faction = UnitFactionGroup and UnitFactionGroup("player")
+    local j = ns.Recruit and ns.Recruit:GetJoin()
+    local now = GetServerTime()
+    local best, bestFits, old
+    for key, char in pairs(ns.db.chars) do
+        local s = type(char) == "table" and char.alliance
+        if key ~= me and type(s) == "table" and type(s.key) == "string" and type(s.guilds) == "table"
+            and type(s.at) == "number" and s.realm == realm and s.faction == faction then
+            if now - s.at < BORROW_MAX_AGE then
+                local fits = true
+                for _, g in ipairs(j and j.to or {}) do
+                    if not s.guilds[strtrim(g):lower()] then fits = false end
+                end
+                if not best or (fits and not bestFits) or (fits == bestFits and s.at > best.at) then
+                    best, bestFits = { by = key, at = s.at, guilds = s.guilds, key = s.key }, fits
+                end
+            elseif not old or s.at > old.at then
+                old = { by = key, at = s.at }
+            end
+        end
+    end
+    return best, (not best) and old or nil
+end
+
+-- What's borrowed, and whether to be on the channel. Called after every read of the Guild Info,
+-- and when the request changes (Recruit.lua). A Guild Info not read yet (blocked at login, in a
+-- dungeon): stays as it was, its own guild may have an alliance.
+function Alliance:UpdateWatch()
+    if not ns.Comm:IsLoggedIn() then return end
+    if self:IsActive() or ns.Guild:IsSandbox() then
+        borrowed, stale, guildlessSince = nil, nil, nil
+    elseif infoKnown and ns.Guild:InGuild() then
+        -- (a Guild Info really read, without an alliance: a guild outside it)
+        guildlessSince = nil
+        SavedSetup().alliance = nil -- (out of the alliance now: not lent to my other characters)
+        borrowed, stale = PickBorrowed()
+    elseif infoKnown then
+        -- No guild: only once the game has said so for GUILDLESS_CONFIRM. Right after login it
+        -- can say so for a moment for a member of the alliance: borrowing then would hold back
+        -- their allied messages (Comm:SendAlly). Meanwhile, as it was.
+        guildlessSince = guildlessSince or GetTime()
+        local wait = GUILDLESS_CONFIRM - (GetTime() - guildlessSince)
+        if wait <= 0 then
+            SavedSetup().alliance = nil
+            borrowed, stale = PickBorrowed()
+        elseif not confirmPending then
+            confirmPending = true
+            C_Timer.After(wait + 0.5, function()
+                confirmPending = false
+                Alliance:UpdateWatch()
+            end)
+        end
+    end
+    local R = ns.Recruit
+    local want = borrowed and R and #R:JoinGuilds() > 0
+    if want then
+        ns.Comm:JoinChannel("watch", Alliance.ChannelFor(borrowed.key), borrowed.key)
+    elseif ns.Comm:GetChannel("watch") then
+        -- (joining one of the guilds: the "ally" role took the same channel first, it stays)
+        ns.Comm:LeaveChannel("watch")
+    end
+    local sig = (borrowed and (borrowed.by .. "@" .. borrowed.at) or "") .. "|" .. tostring(want)
+        .. "|" .. (stale and stale.by or "")
+    if sig ~= watchSig then
+        watchSig = sig
+        Alliance:Changed()
+    end
+end
+
+-- The setup borrowed for watching: { by = character, at = when it was saved }, or nil.
+function Alliance:GetBorrowed()
+    return borrowed and { by = borrowed.by, at = borrowed.at } or nil
+end
+
+-- None to borrow, but one too old: { by, at }, or nil.
+function Alliance:GetStaleBorrow()
+    return stale
+end
+
+-- The borrowed setup's guilds, in their Guild Info's order.
+function Alliance:GetBorrowedGuilds()
+    return borrowed and self:GetGuildsInOrder(borrowed.guilds) or {}
+end
+
+-- A guild of the borrowed setup (not my own guild).
+function Alliance:IsBorrowedGuild(guildName)
+    if not borrowed or type(guildName) ~= "string" or ns.Guild:IsMyGuild(guildName) then return false end
+    return borrowed.guilds[strtrim(guildName):lower()] ~= nil
+end
+
+-- On the alliance channel as a watcher (listen-only).
+function Alliance:IsWatching()
+    return ns.Comm:GetChannel("watch") ~= nil
+end
+
+-- A setup is borrowed: nothing may be sent on the alliance channel (Comm:SendAlly).
+function Alliance:IsBorrowing()
+    return borrowed ~= nil
+end
+
 -- Whoever shows the alliance (the window) hears when it's read or changes: the Guild Info is
 -- only read a few seconds after login, so a window opened before that must update itself.
 local listeners = {}
@@ -546,6 +684,12 @@ function Alliance.StatusLines(L)
         L("guild", "[" .. entry.name .. "]", "tag", "[" .. entry.tag .. "]", ns.Guild:IsMyGuild(entry.name) and "(mine)" or "")
     end
     L("key", config.key and "set" or "missing", "active", Alliance:IsActive() and "yes" or "no")
+    if borrowed or stale then
+        local s = borrowed or stale
+        L("watching (recruiting)", borrowed and "setup of" or "setup too old:", s.by,
+            format("saved %d h ago", math.floor((GetServerTime() - s.at) / 3600)),
+            "on the channel", Alliance:IsWatching() and "yes" or "no")
+    end
     for _, role in ipairs({ "ally", "allyOld" }) do
         local ch = ns.Comm:GetChannel(role)
         if ch then

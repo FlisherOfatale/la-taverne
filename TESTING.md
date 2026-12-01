@@ -36,12 +36,32 @@ To start the vouching tests from a clean slate (keeps every setting):
 - [ ] Recruiting tab: fits in the side bar (bottom tabs too); the green dot while a flag is on,
       the tooltip's lines (one guild ticked: its name; several: "... of N guilds").
 - [ ] Recruiting page layout: "Recruiting for your guild" on top (3 rows of list), a line, then
-      "Looking to join a guild (one or more)" with one box per guild (two columns), the note and
+      "Looking for a recruiter (one or more guilds)" with one box per guild (two columns), the note and
       "Until I turn it off" on one line, "Recruiting now" filling the rest; nothing overlaps with
       4+ guilds. A character who may not invite: the top is one line, the rest moves up.
 - [ ] Recruiting, several guilds alone: tick 2 guilds, Start, untick one (the state line follows
       at once), untick the last (stopped), Stop then Start again keeps the same boxes ticked;
       `/taverne recruit` lists the guilds; `/reload` with "Until I turn it off" keeps them.
+- [ ] Recruiting from outside the alliance (watching): log in once on a character of the
+      alliance, then on an alt of the same realm and faction with no guild. The Recruiting tab
+      and the minimap's "Looking for a recruiter..." show; the page names the setup ("With the
+      alliance setup of ..., saved ..."). Tick a guild, Start: `/taverne ally` says "on the
+      channel yes", `/taverne msglog` shows nothing going out. A recruiter of that guild turning
+      on: the popup, Whisper. Stop: the channel is left.
+- [ ] No guild, kept minimal: the window's side tabs are only Recruiting (when there's a setup to
+      borrow, an old one, or a request) and Options; the Recruiting page has no "Recruiting for
+      your guild" part. The minimap's right-click menu: only "Looking for a recruiter..." and
+      Options; its tooltip has no "Open groups". `/taverne` (any old page) lands on one of those.
+      Joining a guild brings everything back.
+- [ ] Watching, the same with the alt in a guild outside the alliance; and in a guild that has
+      its own alliance: no watching there (the page shows that alliance's guilds).
+- [ ] Watching, nothing to borrow (no character of the alliance logged in with this version, or
+      only one of the other faction): the page says to log in once on one. Older than 14 days:
+      "too old".
+- [ ] A request "Until I turn it off" on a character that then leaves the alliance: the tab still
+      shows, its guilds ticked; Stop (or unticking them, or `/taverne recruit stop`) ends it.
+- [ ] Watching, then the alt joins one of the ticked guilds: the request ends, the alliance works
+      as usual (allied chat, map), no "action blocked", `/taverne ally` no longer says watching.
 - [ ] Map, in a group (outside instances): the gold ring on the game's map; the round flash
       button in the bottom left corner (only while in a group, clear of OpenMap's own controls
       on its map), the dots beat for 5 s; the lynx tab's menu Flash item and `/taverne map flash`.

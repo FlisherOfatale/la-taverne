@@ -6,6 +6,8 @@
 -- anyone else their request's page), auto-invite (Start, or its page in green while it runs:
 -- the Stop button is there), Options.
 -- The tooltip says where I'm at: my group, my availability, auto-invite, recruiting.
+-- No guild: only what works there, recruiting from outside the alliance and the options (as the
+-- window's side tabs, UI.lua).
 -- On the button: a golden pulse with a count when something waits for my answer and I haven't
 -- seen it yet (join requests to my group, invitations), a small steady green dot while
 -- something of mine is on (my group looking for players, available, auto-invite), and a small
@@ -29,6 +31,19 @@ end
 local function QuickMenu(owner)
     ns.ContextMenu(owner, function(_, root)
         root:CreateTitle("La Taverne")
+        -- No guild: nothing of groups, availability, map, professions, auto-invite (all through a
+        -- guild). Recruiting from outside the alliance, then Options.
+        local guildless = not ns.Guild:InGuild()
+        local R = ns.Recruit
+        if guildless then
+            if R and R:IsAvailable() then
+                root:CreateButton(R:GetJoin() and On(L["Looking for a recruiter"]) or L["Looking for a recruiter..."],
+                    function() OpenPage("recruiting") end)
+                Divider(root)
+            end
+            root:CreateButton(L["Options"], function() ns.UI:ShowSection("options") ns.UI:Open() end)
+            return
+        end
         local available = ns.Players:IsActive()
         local inGroup = ns.Groups:GetMine() or ns.Groups:GetJoined()
         if inGroup then
@@ -71,19 +86,19 @@ local function QuickMenu(owner)
             root:CreateButton(L["Professions"], function() OpenPage("professions") end)
             Divider(root)
         end
-        -- Recruiting (with an alliance): one who may invite to the guild switches recruiting here
-        -- (the rest is on its page); anyone else, their request: its page to make one, or (on)
-        -- the page in green, where it stops. Shown even with no recruiter online: a request waits.
-        local R = ns.Recruit
+        -- Recruiting (with an alliance, a setup borrowed to watch, or a request to stop): one who
+        -- may invite to their allied guild switches recruiting here (the rest is on its page);
+        -- anyone else, their request: its page to make one, or (on) the page in green, where it
+        -- stops. Shown even with no recruiter online: a request waits.
         if R and R:IsAvailable() then
-            if R:CanRecruit() then
+            if R:CanRecruitHere() then
                 root:CreateCheckbox(format(L["Available to recruit for %s"], R.GuildLabel(ns.Guild:GetName())),
                     function() return R:IsRecruiting() end,
                     function() R:SetRecruiting(not R:IsRecruiting(), true) end)
-            elseif R:IsJoinSent() then
-                root:CreateButton(On(L["Looking for a guild"]), function() OpenPage("recruiting") end)
+            elseif R:GetJoin() then
+                root:CreateButton(On(L["Looking for a recruiter"]), function() OpenPage("recruiting") end)
             else
-                root:CreateButton(L["Looking for a guild..."], function() OpenPage("recruiting") end)
+                root:CreateButton(L["Looking for a recruiter..."], function() OpenPage("recruiting") end)
             end
             Divider(root)
         end
@@ -157,7 +172,9 @@ local launcher = LibStub("LibDataBroker-1.1"):NewDataObject(ADDON, {
         if invitations > 0 then
             tooltip:AddLine(format(L["Invitations: %d"], invitations), 0.1, 1, 0.1)
         end
-        tooltip:AddLine(format(L["Open groups: %d"], G:CountOpen()), 1, 1, 1)
+        if ns.Guild:InGuild() then -- (no guild: no groups to hear)
+            tooltip:AddLine(format(L["Open groups: %d"], G:CountOpen()), 1, 1, 1)
+        end
         -- The allied guilds' channel, when the guild is in an alliance (same as the Alliance page).
         if ns.Alliance:IsActive() then
             tooltip:AddLine(L["Alliance channel:"] .. " " .. ns.Comm:AllyStatusText(), 1, 1, 1)

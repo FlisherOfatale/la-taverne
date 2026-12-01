@@ -619,6 +619,16 @@ function Vouch:Gate(sender, guild, fn, passive)
     return nil
 end
 
+-- A claim of this guild, judged without asking anyone (watching, Comm.lua: a question would be
+-- a message): what's known of them this session, or the evidence; nil: nothing known.
+function Vouch:Peek(name, guild)
+    local key = ns.NameKey(name)
+    local entry = key and players[key]
+    if entry and SameGuild(entry.guild, guild) then return StateOf(entry) end
+    local rec = Evidence(key, guild)
+    return rec and Verdict(rec, guild) or nil
+end
+
 -- "confirmed", "unverified", "disputed", "denied", "checking", or nil (never heard of them, or
 -- only a hello so far). Their own state first; none yet (only a hello, or never heard from
 -- themselves): their relayed state. Map only: "unverified" for a player never heard from

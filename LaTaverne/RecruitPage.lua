@@ -3,6 +3,8 @@
 --   out, then who's looking for a recruiter of my guild, to whisper.
 -- - A line, then below: looking to join one or more guilds of the alliance (ticked, a note, until
 --   I turn it off or this session only), then who is recruiting right now in the allied guilds.
+--   Outside the alliance: the guilds of the setup borrowed to watch (Alliance.lua), or, with
+--   nothing to borrow, only the request's own guilds, to stop it. No guild: no top part at all.
 local ADDON, ns = ...
 local L = ns.L
 
@@ -20,9 +22,20 @@ local draft = {} -- the guilds ticked before Start: [lowercased name] = true
 
 local function Key(name) return strtrim(name):lower() end
 
+-- "3 d ago" (as on the Alliance page).
+local function Ago(t)
+    local seconds = GetServerTime() - (t or 0)
+    if seconds < 60 then return L["just now"] end
+    local minutes = math.floor(seconds / 60)
+    if minutes < 60 then return format(L["%d min ago"], minutes) end
+    local hours = math.floor(minutes / 60)
+    if hours < 48 then return format(L["%d h ago"], hours) end
+    return format(L["%d d ago"], math.floor(hours / 24))
+end
+
 local function Who(e)
     local K = Kit()
-    return K.ClassColored(e.name, e.class) .. (ns.Vouch and ns.Vouch:Mark(e.name) or "")
+    return K.ClassColored(e.name, e.class) .. ns.Recruit.Mark(e)
         .. (e.tag and ("  |cff8fb8e8[" .. e.tag .. "]|r") or "")
 end
 
@@ -96,10 +109,9 @@ local function OnPick(self)
     local j = R:GetJoin()
     if j then
         local list = CheckedGuilds()
-        if #list == 0 then
-            R:StopJoin(L["You're no longer looking to join a guild."])
-        else
-            R:SetJoin(list, panel.note:GetText(), j.keep)
+        -- (none of those left in a setup here, the alliance left: it stops too)
+        if #list == 0 or not R:SetJoin(list, panel.note:GetText(), j.keep) then
+            R:StopJoin(L["You're no longer looking for a recruiter."])
         end
     else
         draft[Key(self.guild)] = self:GetChecked() and true or nil
@@ -126,8 +138,12 @@ Fill = function()
     local K, R, p = Kit(), ns.Recruit, panel
     local guild = R.GuildLabel(ns.Guild:GetName())
 
-    -- Top: recruiting for my guild.
-    local can = R:CanRecruit()
+    -- Top: recruiting for my guild (in an alliance). No guild: not even its title.
+    local lone = not ns.Guild:InGuild()
+    p.recruitTitle:SetShown(not lone)
+    p.leftHint:SetShown(not lone)
+    p.divider:SetShown(not lone)
+    local can = R:CanRecruitHere()
     p.recruit:SetShown(can)
     p.candidates:SetShown(can)
     p.candidatesTitle:SetShown(can)
@@ -138,7 +154,8 @@ Fill = function()
     p.leftHint:ClearAllPoints()
     if not can then
         p.leftHint:SetPoint("TOPLEFT", 14, -60)
-        p.leftHint:SetText(L["Only members who may invite to the guild can recruit."])
+        p.leftHint:SetText(not ns.Alliance:IsActive() and L["This character isn't in a guild of a Guild Alliance."]
+            or L["Only members who may invite to the guild can recruit."])
     else
         p.leftHint:SetPoint("TOPLEFT", 14, -(LIST_TOP + 4))
         p.leftHint:SetText(#list == 0 and L["Nobody is looking for a recruiter of your guild right now."] or "")
@@ -146,7 +163,7 @@ Fill = function()
     p.leftHint:SetPoint("RIGHT", -14, 0)
 
     -- The line between them, and the lower part under it (higher when the top is one line).
-    local top = can and -(LIST_TOP + CANDIDATE_ROWS * ROW_H + 10) or -84
+    local top = can and -(LIST_TOP + CANDIDATE_ROWS * ROW_H + 10) or lone and -26 or -84
     p.divider:ClearAllPoints()
     p.divider:SetPoint("TOPLEFT", 8, top)
     p.divider:SetPoint("TOPRIGHT", -8, top)
@@ -156,7 +173,22 @@ Fill = function()
 
     -- Below: looking to join. One box per guild of the alliance, mine too (its own recruiters).
     local j = R:GetJoin()
-    local guilds = ns.Alliance:IsActive() and ns.Alliance:GetGuildsInOrder() or {}
+    local A = ns.Alliance
+    local guilds
+    if A:IsActive() then
+        guilds = A:GetGuildsInOrder()
+    else
+        guilds = A:GetBorrowedGuilds() -- (watching: another character's setup; none: empty)
+    end
+    -- A request's guilds not in any setup here (this character left the alliance, or nothing to
+    -- borrow): still shown, ticked, so that it can be stopped.
+    if j then
+        local listed = {}
+        for _, g in ipairs(guilds) do listed[Key(g.name)] = true end
+        for _, name in ipairs(j.to) do
+            if not listed[Key(name)] then guilds[#guilds + 1] = { name = name } end
+        end
+    end
     local ticked = 0
     for i, g in ipairs(guilds) do
         local cb = Pick(i)
@@ -178,7 +210,23 @@ Fill = function()
     if j then p.keep:SetChecked(j.keep == true) end
     p.start:SetText(j and L["Stop"] or L["Start"])
     p.start:SetEnabled(j ~= nil or ticked > 0)
-    if j then
+    local borrowedFrom = A:GetBorrowed()
+    local source = borrowedFrom and format(L["With the alliance setup of %s, saved %s."], borrowedFrom.by, Ago(borrowedFrom.at))
+    if not A:IsActive() and not borrowedFrom then
+        -- Nothing to look from here: why, and what to do.
+        local old = A:GetStaleBorrow()
+        local why = old and format(L["The alliance setup of %s is too old (saved %s): log in on a character of the alliance to refresh it."],
+            old.by, Ago(old.at))
+            or L["To look from here, log in once on a character of the alliance (same realm and faction)."]
+        p.joinState:SetText(j and (L["None of the guilds you ticked is in the alliance anymore: nothing is sent."] .. "\n" .. why) or why)
+    elseif j and R:IsWatching() and #R:JoinGuilds() > 0 then
+        local sent = R:JoinGuilds()
+        p.joinState:SetText(format(#sent > 1 and L["Watching for a recruiter of %d guilds: you're told when one is available. Their recruiters don't see you: whisper them."]
+            or L["Watching for a recruiter of %s: you're told when one is available. Its recruiters don't see you: whisper them."],
+            #sent > 1 and #sent or R.GuildLabel(sent[1])) .. "\n|cff808080" .. source .. "|r")
+    elseif not j and source then
+        p.joinState:SetText("|cff808080" .. source .. " " .. L["Recruiters won't see you: you're told when one is available, and you whisper them."] .. "|r")
+    elseif j then
         local sent = R:JoinGuilds()
         if #sent == 0 then
             p.joinState:SetText(L["None of the guilds you ticked is in the alliance anymore: nothing is sent."])
@@ -190,7 +238,7 @@ Fill = function()
             p.joinState:SetText(format(L["Looking to join %s: its recruiters see you, and you're told when one is available."], R.GuildLabel(sent[1])))
         end
     else
-        p.joinState:SetText("")
+        p.joinState:SetText(" ") -- (one line high even when empty: the list's title goes under it)
     end
 
     K.SetListData(p.recruiters, R:GetRecruiters())
@@ -212,6 +260,7 @@ function ns.BuildRecruitPanel()
     -- Top: recruiting for my guild.
     local recruitTitle = K.NewLabel(p, L["Recruiting for your guild"], "GameFontNormalLarge")
     recruitTitle:SetPoint("TOPLEFT", 12, -36)
+    p.recruitTitle = recruitTitle
     p.recruit = K.NewCheckbox(p, "", function(self)
         if not ns.Recruit:SetRecruiting(self:GetChecked(), true) then self:SetChecked(false) end
         Fill()
@@ -238,7 +287,7 @@ function ns.BuildRecruitPanel()
     local bottom = CreateFrame("Frame", nil, p)
     p.bottom = bottom
 
-    local joinTitle = K.NewLabel(bottom, L["Looking to join a guild (one or more)"], "GameFontNormalLarge")
+    local joinTitle = K.NewLabel(bottom, L["Looking for a recruiter (one or more guilds)"], "GameFontNormalLarge")
     joinTitle:SetPoint("TOPLEFT", 12, -2)
 
     p.start = K.NewButton(bottom, L["Start"], 100, 22)
@@ -250,7 +299,7 @@ function ns.BuildRecruitPanel()
             -- (the same boxes stay ticked, to start again)
             wipe(draft)
             for _, g in ipairs(j.to) do draft[Key(g)] = true end
-            R:StopJoin(L["You're no longer looking to join a guild."])
+            R:StopJoin(L["You're no longer looking for a recruiter."])
         else
             local ok, err = R:SetJoin(CheckedGuilds(), p.note:GetText(), p.keep:GetChecked())
             if ok then wipe(draft) elseif err then ns.Print(err) end
@@ -282,7 +331,8 @@ function ns.BuildRecruitPanel()
     p.joinState:SetJustifyH("LEFT")
 
     local nowTitle = K.NewLabel(bottom, L["Recruiting now"], "GameFontNormal")
-    nowTitle:SetPoint("TOPLEFT", p.note, "BOTTOMLEFT", -6, -40)
+    -- (under the state line, which may take two or three lines: watching says more)
+    nowTitle:SetPoint("TOPLEFT", p.joinState, "BOTTOMLEFT", 0, -16)
     p.recruiters = K.NewScrollList(bottom, ROW_H, InitRecruiter)
     p.recruiters:SetPoint("TOPLEFT", nowTitle, "BOTTOMLEFT", -4, -6)
     p.recruiters:SetPoint("BOTTOMRIGHT", -26, 0)
