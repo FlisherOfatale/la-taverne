@@ -473,7 +473,8 @@ ns.On("CHAT_MSG_CHANNEL_NOTICE", function(notice, _, _, _, _, _, _, _, baseName)
 end)
 
 -- A freshly joined channel rejects messages for a moment (InvalidChannel), so send a tiny
--- probe on a prefix nobody listens to until the game accepts it.
+-- probe on a prefix nobody listens to until the game accepts it. Watching (listen-only, see
+-- OnWatchAddon): never a message, not even this one; ready once the game gives the channel.
 local function Probe(ch)
     if channels[ch.role] ~= ch or ch.failed then
         ch.probing = false
@@ -481,7 +482,7 @@ local function Probe(ch)
     end
     local id = ChannelId(ch)
     if id then
-        local result = C_ChatInfo.SendAddonMessage(PROBE_PREFIX, "p", "CHANNEL", id)
+        local result = ch.role == "watch" or C_ChatInfo.SendAddonMessage(PROBE_PREFIX, "p", "CHANNEL", id)
         if result == 0 or result == true then
             ch.probing = false
             if ch.lost then Comm:LogNote("back in " .. ch.name) end
@@ -1422,6 +1423,12 @@ local function OnWatchAddon(prefix, message, sender)
     if not ns.Alliance:IsBorrowedGuild(guild) then
         Comm.stats.rejected = Comm.stats.rejected + 1
         Trace("in", "ally", msgType, sender, #text, "rejected: guild not allied (watching)", payload, "guild not allied")
+        return
+    end
+    -- (a member of my own guild, outside the alliance, saying they recruit for an allied one)
+    if ns.Guild:IsMember(sender) then
+        Comm.stats.rejected = Comm.stats.rejected + 1
+        Trace("in", "ally", msgType, sender, #text, "rejected: my guild's member says another guild (watching)", payload, "guild member posing")
         return
     end
     if AlreadySeen(sender, payload.n) then return end

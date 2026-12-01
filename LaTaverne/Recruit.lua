@@ -245,17 +245,21 @@ end
 
 -- Start (or change) my candidacy. guilds: a list of guild names (or one name). keep: until I
 -- turn it off (true) or this session only. Returns ok, error text.
+-- A guild already in the request stays even when this character's setup doesn't list it (the
+-- request was started on another character): only unticking it takes it out.
 function Recruit:SetJoin(guilds, note, keep)
     if not (ns.Alliance:IsActive() or ns.Alliance:IsBorrowing()) then return false, L["Recruiting needs a Guild Alliance."] end
+    local had = {}
+    local old = self:GetJoin()
+    for _, g in ipairs(old and old.to or {}) do had[strtrim(g):lower()] = true end
     local to, seen = {}, {}
     for _, g in ipairs(type(guilds) == "table" and guilds or { guilds }) do
-        if type(g) == "string" and InAlliance(g) and not seen[strtrim(g):lower()] then
+        if type(g) == "string" and (InAlliance(g) or had[strtrim(g):lower()]) and not seen[strtrim(g):lower()] then
             seen[strtrim(g):lower()] = true
             to[#to + 1] = g
         end
     end
     if #to == 0 then return false, L["Pick at least one guild of the alliance."] end
-    local old = self:GetJoin()
     -- from: my guild when I asked (my own guild's recruiters: it doesn't end on being in it).
     local j = { to = to, note = (strtrim(note or ""):gsub("|", "")):sub(1, NOTE_MAX), keep = keep and true or nil,
         from = ns.Guild:GetName() }

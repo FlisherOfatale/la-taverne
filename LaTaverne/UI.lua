@@ -1264,6 +1264,10 @@ local function NewZoneInput(parent, width, get, set)
         if untouched then
             selected = 1
             for i, item in ipairs(items) do if current and item.mapID == current then selected = i break end end
+        elseif query == "" then
+            selected = 1 -- (emptied: Enter is "No zone", as leaving the field would be)
+        elseif #items == fixed then
+            selected = 0 -- (no zone found: Enter or Tab puts the last zone back, as leaving would)
         elseif selected > #items then
             selected = #items
         end
@@ -1282,6 +1286,10 @@ local function NewZoneInput(parent, width, get, set)
         list:SetShown(box:HasFocus())
     end
 
+    -- Never focused yet: untouched too, so Post's Commit leaves the choice alone (my zone keeps
+    -- following me, not the zone the form was last shown in).
+    box.untouched = true
+
     box:SetScript("OnEditFocusGained", function(self)
         focusCount = focusCount + 1
         picked = false
@@ -1292,7 +1300,7 @@ local function NewZoneInput(parent, width, get, set)
     box:SetScript("OnTextChanged", function(self, userInput)
         if userInput then
             self.untouched = false
-            selected = fixed + 1 -- the first zone found (or the last fixed line when none)
+            selected = fixed + 1 -- the first zone found (none found: nothing, see Update)
             Update(false)
         end
     end)

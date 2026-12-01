@@ -847,10 +847,15 @@ function Groups:AlertMode()
 end
 
 -- New activities (Options): "all" (default), "zone" (only those in the zone I'm in), "none".
--- Until it's chosen, "None" for new groups counts for activities too (it did for Other).
+-- Until it's chosen, the new groups setting carries over (it covered Other): "None" stays
+-- none, "only those that fit me" becomes only in my zone (not every activity anywhere).
 function Groups:ActivityAlertMode()
     local mode = ns.db.activityAlerts
-    if mode == nil and self:AlertMode() == "none" then return "none" end
+    if mode == nil then
+        local groups = self:AlertMode()
+        if groups == "none" then return "none" end
+        if groups == "fit" then return "zone" end
+    end
     return (mode == "zone" or mode == "none") and mode or "all"
 end
 

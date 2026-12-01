@@ -24,6 +24,7 @@ local config = { guilds = {}, key = nil } -- guilds: [lowercase name] = { name, 
 local configSig = ""
 local infoPending = false -- the Guild Info couldn't be read (game restriction): read it again after
 local infoKnown = false   -- read once since login (or the setup saved last time is used)
+local readIn              -- the guild whose Guild Info text was really read last (nil: none yet)
 
 -- The last setup read from the real Guild Info, saved per character: used when the game blocks
 -- reading it at login or after a /reload (in a dungeon, in combat), until it can be read again.
@@ -462,6 +463,7 @@ function Alliance:RefreshSetup()
         offSince = nil
         config = read
         infoKnown = true
+        readIn = ns.Guild:InGuild() and ns.Guild:GetName() or nil
         if ns.Guild:InGuild() and not ns.Guild:IsSandbox() then
             -- (at, realm, faction: for my other characters watching with it, below)
             SavedSetup().alliance = { guild = ns.Guild:GetName(), guilds = config.guilds, key = config.key,
@@ -574,11 +576,15 @@ function Alliance:UpdateWatch()
     if not ns.Comm:IsLoggedIn() then return end
     if self:IsActive() or ns.Guild:IsSandbox() then
         borrowed, stale, guildlessSince = nil, nil, nil
-    elseif infoKnown and ns.Guild:InGuild() then
-        -- (a Guild Info really read, without an alliance: a guild outside it)
+    elseif ns.Guild:InGuild() then
         guildlessSince = nil
-        SavedSetup().alliance = nil -- (out of the alliance now: not lent to my other characters)
-        borrowed, stale = PickBorrowed()
+        -- Only after this guild's Guild Info text was really read, without an alliance: a guild
+        -- outside it. Not yet read in this guild (empty or blocked at login, an earlier read
+        -- while the game said "no guild" for a moment): as it was, it may have an alliance.
+        if readIn and readIn == ns.Guild:GetName() then
+            SavedSetup().alliance = nil -- (out of the alliance now: not lent to my other characters)
+            borrowed, stale = PickBorrowed()
+        end
     elseif infoKnown then
         -- No guild: only once the game has said so for GUILDLESS_CONFIRM. Right after login it
         -- can say so for a moment for a member of the alliance: borrowing then would hold back

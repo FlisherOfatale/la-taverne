@@ -109,7 +109,7 @@ local function OnPick(self)
     local j = R:GetJoin()
     if j then
         local list = CheckedGuilds()
-        -- (none of those left in a setup here, the alliance left: it stops too)
+        -- (the alliance left: it stops too; guilds already in it stay, see SetJoin)
         if #list == 0 or not R:SetJoin(list, panel.note:GetText(), j.keep) then
             R:StopJoin(L["You're no longer looking for a recruiter."])
         end
