@@ -53,11 +53,13 @@ local CHANNEL_MAX = 40
 
 Groups.ROLES = { "TANK", "HEALER", "DAMAGER" }
 Groups.NOTE_MAX = NOTE_MAX
--- A group's own title (activities, planned): read from this version, shown instead of "Other (see
--- note)". About 40 letters; bytes, since accented letters take two.
+-- An activity's title, shown instead of a dungeon's name. About 40 letters; bytes, since
+-- accented letters take two.
 local TITLE_BYTES = 80
+Groups.TITLE_BYTES = TITLE_BYTES
 
--- A received title: one line, no "|" codes, at most TITLE_BYTES without cutting a letter in two.
+-- A title (received, or mine as typed): one line, no "|" codes, at most TITLE_BYTES without
+-- cutting a letter in two.
 local function CleanTitle(title)
     if type(title) ~= "string" then return nil end
     title = title:gsub("|", ""):gsub("[%c]", " "):gsub("^%s+", ""):gsub("%s+$", "")
@@ -67,17 +69,25 @@ local function CleanTitle(title)
     end
     return title ~= "" and title or nil
 end
+Groups.CleanTitle = CleanTitle
+
+-- An activity's zone: a uiMapID, or nil.
+local function ValidZone(zone)
+    zone = tonumber(zone)
+    return zone and zone == math.floor(zone) and zone > 0 and zone < 100000 and zone or nil
+end
 Groups.DEFAULT_COMPOSITION = {
     [2] = { TANK = 0, HEALER = 1, DAMAGER = 1 }, -- debug mode test dungeon
     [5] = { TANK = 1, HEALER = 1, DAMAGER = 3 },
     [10] = { TANK = 2, HEALER = 2, DAMAGER = 6 },
 }
--- Any other size (up to MAX_SIZE): one tank and one healer below 10, two of each from 10 up,
--- the rest DPS.
+-- Any other size (up to MAX_SIZE), the rest DPS: one tank and one healer below 10; two of each
+-- from 10; two tanks and five healers from 20; two tanks and eight healers at 40.
 setmetatable(Groups.DEFAULT_COMPOSITION, { __index = function(_, size)
     if type(size) ~= "number" then return nil end
-    local each = size >= 10 and 2 or 1
-    return { TANK = each, HEALER = each, DAMAGER = size - 2 * each }
+    local tanks = size >= 10 and 2 or 1
+    local healers = (size >= 40 and 8) or (size >= 20 and 5) or tanks
+    return { TANK = tanks, HEALER = healers, DAMAGER = size - tanks - healers }
 end })
 local ROLE_SET = { TANK = true, HEALER = true, DAMAGER = true }
 local PENDING_STATUS = { request = true, invited = true, accepted = true }
@@ -230,6 +240,7 @@ local function KeepForRepost(l)
     end
     CharDB().repost = {
         time = GetServerTime(), dungeon = l.dungeon, note = l.note, composition = CopyTable(l.composition or {}),
+        title = l.title, zone = l.zone, size = l.size,
         newbies = l.newbies, discord = l.discord, discordChannel = l.discordChannel, myRole = myRole, roles = roles,
     }
 end
@@ -276,24 +287,71 @@ function Groups:SetMyRole(role, on)
 end
 
 -- Group list filters, per character. All off by default: everything shows.
+--   kind    "dungeons" or "activities" (nil: all)
+--   sub     a dungeon key (kind "dungeons") or an activity type (kind "activities"); nil: all.
+--           Only counts while it fits the kind: a hidden choice never filters.
+--   role, level   checkboxes
+--   zone    checkbox: activities in the zone I'm in (not on the Dungeons tab, where it never
+--           filters). Dungeons and activities without a zone always pass.
+-- Not filters (reset leaves them): my roles and "new player" (GetMyRoles, IsNewPlayer).
 function Groups:GetFilters()
     local db = CharDB()
     db.filters = db.filters or {}
-    db.filters.dungeons = db.filters.dungeons or {}
     db.filters.myGuild = nil -- filter removed in 0.23
+    db.filters.dungeons = nil -- before 1.6: several dungeons ticked (now one, in sub)
     return db.filters
 end
 
--- How many filters are on.
-function Groups:CountFilters()
-    local f = self:GetFilters()
-    return (next(f.dungeons) and 1 or 0) + (f.role and 1 or 0) + (f.level and 1 or 0)
+function Groups:GetBrowseKind()
+    local kind = self:GetFilters().kind
+    return (kind == "dungeons" or kind == "activities") and kind or "all"
 end
 
+-- A new kind starts from all of its dungeons or types.
+function Groups:SetBrowseKind(kind)
+    local f = self:GetFilters()
+    f.kind = (kind == "dungeons" or kind == "activities") and kind or nil
+    f.sub = nil
+    Changed()
+end
+
+-- The dungeon or activity type chosen for the current kind, or nil (all, or it doesn't fit).
+function Groups:GetSubFilter()
+    local f = self:GetFilters()
+    local kind = self:GetBrowseKind()
+    local d = f.sub and ns.DungeonByKey(f.sub)
+    if not d or kind == "all" then return nil end
+    if (kind == "activities") ~= (d.activity == true) then return nil end
+    return f.sub
+end
+
+function Groups:SetSubFilter(key)
+    self:GetFilters().sub = key
+    Changed()
+end
+
+-- "In my zone": on, and not on the Dungeons tab (hidden there).
+function Groups:ZoneFilterOn()
+    return self:GetFilters().zone == true and self:GetBrowseKind() ~= "dungeons"
+end
+
+-- In the zone I'm in, for "In my zone": dungeons and activities without a zone always are.
+function Groups:InMyZone(l)
+    if not ns.IsActivity(l.dungeon) or not l.zone then return true end
+    return l.zone == ns.MyZone()
+end
+
+-- How many filters are on: a kind, a dungeon or type, each checkbox.
+function Groups:CountFilters()
+    local f = self:GetFilters()
+    return (self:GetBrowseKind() ~= "all" and 1 or 0) + (self:GetSubFilter() and 1 or 0)
+        + (f.role and 1 or 0) + (f.level and 1 or 0) + (self:ZoneFilterOn() and 1 or 0)
+end
+
+-- Everything back to all (my roles and "new player" stay).
 function Groups:ClearFilters()
     local f = self:GetFilters()
-    wipe(f.dungeons)
-    f.role, f.level = nil, nil
+    f.kind, f.sub, f.role, f.level, f.zone = nil, nil, nil, nil, nil
     Changed()
 end
 
@@ -302,18 +360,17 @@ function Groups:SetFilter(name, on)
     Changed()
 end
 
-function Groups:SetDungeonFilter(key, on)
-    self:GetFilters().dungeons[key] = on and true or nil
-    Changed()
-end
-
 -- Does a group pass my filters? ("In progress" is handled by the list itself.)
 function Groups:PassesFilters(l)
     local f = self:GetFilters()
-    if next(f.dungeons) and not f.dungeons[ns.DungeonKey(l.dungeon)] then return false end
+    local activity = ns.IsActivity(l.dungeon)
+    local kind = self:GetBrowseKind()
+    if (kind == "dungeons" and activity) or (kind == "activities" and not activity) then return false end
+    local sub = self:GetSubFilter()
+    if sub and ns.DungeonKey(l.dungeon) ~= sub then return false end
     if f.role and not self:NeedsMyRole(l) then return false end
     if f.level and not self:AtMyLevel(l) then return false end
-
+    if self:ZoneFilterOn() and not self:InMyZone(l) then return false end
     return true
 end
 
@@ -586,6 +643,7 @@ local function Public(l)
     return {
         id = l.id, leader = l.leader, dungeon = l.dungeon, note = l.note, created = l.created,
         size = l.size, composition = l.composition,
+        title = l.title, zone = l.zone,
         newbies = l.newbies, discord = l.discord, discordChannel = l.discordChannel,
         started = l.started, reopened = l.reopened,
         members = members, pending = pending,
@@ -653,6 +711,7 @@ local function Sanitize(p, sender, scope)
         dungeon = p.dungeon:sub(1, 20),
         note = type(p.note) == "string" and p.note:sub(1, NOTE_MAX) or "",
         title = CleanTitle(p.title),
+        zone = ValidZone(p.zone),
         created = tonumber(p.created) or GetServerTime(),
         size = size,
         composition = Groups:ValidComposition(size, p.composition),
@@ -749,10 +808,20 @@ end
 
 -- Matching -------------------------------------------------------------------------------
 
--- The dungeon isn't too high (red) or too low (gray) for my level. Unknown or no range: yes.
-function Groups:AtMyLevel(l)
-    local kind = ns.DungeonDifficulty(ns.DungeonByKey(l.dungeon))
-    return kind ~= "impossible" and kind ~= "trivial"
+-- My level is in the group's range, give or take LEVEL_MARGIN: a dungeon's, or an activity's
+-- zone's (Data/Zones.lua). No range (no zone, a city, "Other (see note)"): any level.
+local LEVEL_MARGIN = 3
+function Groups:AtMyLevel(l, level)
+    local min, max
+    if ns.IsActivity(l.dungeon) then
+        min, max = ns.ZoneRange(l.zone)
+    else
+        local d = ns.DungeonByKey(l.dungeon)
+        if d then min, max = d.min, d.max end
+    end
+    if not (min and max) then return true end
+    level = level or UnitLevel("player") or 0
+    return level >= min - LEVEL_MARGIN and level <= max + LEVEL_MARGIN
 end
 
 -- The group still needs one of the roles I ticked at the top of the group list (none ticked: yes).
@@ -777,20 +846,45 @@ function Groups:AlertMode()
     return ns.db.notify == false and "none" or "all" -- before 0.12: a plain on/off
 end
 
+-- New activities (Options): "all" (default), "zone" (only those in the zone I'm in), "none".
+-- Until it's chosen, "None" for new groups counts for activities too (it did for Other).
+function Groups:ActivityAlertMode()
+    local mode = ns.db.activityAlerts
+    if mode == nil and self:AlertMode() == "none" then return "none" end
+    return (mode == "zone" or mode == "none") and mode or "all"
+end
+
 -- "[View]" in chat: clicking it opens La Taverne on that group (see UI:OnLogin).
 local function GroupLink(l)
     return "|Haddon:LaTaverne:group:" .. l.id .. "|h|cff71d5ff[" .. L["View"] .. "]|r|h"
 end
 
--- What a group is for: its dungeon's name, or its own title for an "Other" group that has one
--- (from a later version: activities).
+-- What a group is for: its dungeon's name, or for an activity its type and title ("Quests:
+-- Group quests in Stranglethorn"; an Other activity, or a type a later version added: the title alone).
 function Groups:Title(l)
-    if l.title and (l.dungeon == "OTHER" or not ns.DungeonByKey(l.dungeon)) then return l.title end
-    return ns.DungeonName(l.dungeon)
+    if not ns.IsActivity(l.dungeon) then return ns.DungeonName(l.dungeon) end
+    if not l.title then return ns.DungeonName(l.dungeon) end
+    if ns.DungeonKey(l.dungeon) == "OTHER" then return l.title end
+    return format(L["%s: %s"], ns.ActivityName(l.dungeon), l.title)
 end
 
--- "The Hall of Thanes 13-20", the range colored for my level.
+-- Is this group an activity (not a dungeon)?
+function Groups:IsActivity(l)
+    return ns.IsActivity(l.dungeon)
+end
+
+-- An activity's zone name, or nil.
+function Groups:ZoneName(l)
+    return ns.ZoneName(l.zone)
+end
+
+-- "The Hall of Thanes 13-20", the range colored for my level. An activity: its icon, title and
+-- zone, "Quests: Group quests (Stranglethorn Vale)".
 local function DungeonWithRange(l)
+    if ns.IsActivity(l.dungeon) then
+        local zone = Groups:ZoneName(l)
+        return ns.ActivityIcon(l.dungeon) .. " " .. Groups:Title(l) .. (zone and (" (" .. zone .. ")") or "")
+    end
     local range = ns.DungeonRange(ns.DungeonByKey(l.dungeon))
     return Groups:Title(l) .. (range ~= "" and (" " .. range) or "")
 end
@@ -806,11 +900,17 @@ Groups.GroupLink = GroupLink
 -- have their own on/off (Options). All: not from my ignore list, not when quiet.
 local function AlertNewGroup(l, replacement, announce)
     if ns.IsIgnored(l.leader) then return end
-    -- A dungeon key I don't know (a later version's activity): listed, never announced here. That
-    -- version decides who hears about it (only the players in its zone, for example), I can't.
-    -- A true "Other (see note)" group is announced as any.
+    -- A key I don't know (a later version's dungeon or activity type): listed, never announced
+    -- here. That version decides who hears about it, I can't.
     if not ns.DungeonByKey(l.dungeon) then return end
-    if announce then
+    if ns.IsActivity(l.dungeon) then
+        -- Activities (Other included, also from older versions) follow their own setting
+        -- (Options): all, only in my zone (a group without a zone isn't in it), or none.
+        local mode = Groups:ActivityAlertMode()
+        if mode == "none" then return end
+        if mode == "zone" and not (l.zone and l.zone == ns.MyZone()) then return end
+        if announce and ns.db.showAnnounces == false then return end
+    elseif announce then
         if ns.db.showAnnounces == false then return end
     else
         local mode = Groups:AlertMode()
@@ -1131,7 +1231,8 @@ function Groups:SyncParty(quiet)
 end
 
 -- roles: [key] = role for me and my party members; invites: array of { name, class, level }
--- composition: only used when the size isn't 5. options: { newbies, discord, discordChannel, handover (the lead was handed to me) }
+-- composition: only used when the size isn't 5. options: { newbies, discord, discordChannel, handover (the lead was handed to me),
+-- and for an activity: title, zone, size (2 to 40) }
 function Groups:Create(dungeon, roles, invites, note, composition, options)
     options = options or {}
     if not self:CanPost() then return end
@@ -1142,11 +1243,14 @@ function Groups:Create(dungeon, roles, invites, note, composition, options)
     if ns.Players then ns.Players:Stop(L["You posted a group: you're no longer available."]) end
     local now = GetServerTime()
     local me = ns.FullName("player")
-    local size = ns.DungeonSize(dungeon)
+    local activity = ns.IsActivity(dungeon)
+    local size = activity and ValidSize(tonumber(options.size)) or ns.DungeonSize(dungeon)
     local listing = {
         id = me .. "#" .. now,
         leader = me,
         dungeon = dungeon,
+        title = activity and CleanTitle(options.title) or nil,
+        zone = activity and ValidZone(options.zone) or nil,
         note = (note or ""):sub(1, NOTE_MAX),
         created = now,
         size = size,
@@ -1225,6 +1329,7 @@ function Groups:LeaderChanged()
     handover = { id = l.id, to = ns.NameKey(leader) }
     SendTo(ScopeOf(leader), "HANDOVER", {
         id = l.id, to = leader, dungeon = l.dungeon, note = l.note, composition = l.composition,
+        title = l.title, zone = l.zone, size = l.size,
         newbies = l.newbies, discord = l.discord, discordChannel = l.discordChannel,
         roles = roles, invites = invites,
     })
@@ -1259,6 +1364,7 @@ OnBoth("HANDOVER", function(sender, p, isSelf, scope)
         type(p.composition) == "table" and p.composition or nil, {
             newbies = p.newbies, discord = p.discord, handover = true,
             discordChannel = type(p.discordChannel) == "string" and p.discordChannel or nil,
+            title = p.title, zone = p.zone, size = p.size,
         })
     SendTo(scope, "HANDOVER_OK", { id = p.id, to = sender })
     ns.Print(format(L["%s gave you the party lead: the group is yours in La Taverne now."], sender))
@@ -1748,6 +1854,10 @@ end
 function Groups:OnLogin()
     ns.On("GROUP_ROSTER_UPDATE", function() Groups:SyncParty() end)
     ns.On("PARTY_LEADER_CHANGED", function() Groups:LeaderChanged() end)
+    -- A new zone: the list again, for "In my zone".
+    ns.On("ZONE_CHANGED_NEW_AREA", function()
+        if Groups:ZoneFilterOn() then Changed() end
+    end)
     ns.Comm.onReady = function(role)
         if role == "sandbox" or role == "ally" then Groups:Resync() end
     end
@@ -1762,7 +1872,7 @@ function Groups:OnLogin()
             -- version of the addon.
             Groups:Delist()
         elseif mine then
-            mine.size = ns.DungeonSize(mine.dungeon)
+            mine.size = ns.IsActivity(mine.dungeon) and ValidSize(mine.size) or ns.DungeonSize(mine.dungeon)
             mine.composition = Groups:ValidComposition(mine.size, mine.composition)
             Groups:SyncParty(true)
             Groups:Broadcast()
