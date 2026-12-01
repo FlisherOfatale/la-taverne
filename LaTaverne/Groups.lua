@@ -290,7 +290,9 @@ end
 --   kind    "dungeons" or "activities" (nil: all)
 --   sub     a dungeon key (kind "dungeons") or an activity type (kind "activities"); nil: all.
 --           Only counts while it fits the kind: a hidden choice never filters.
---   role, level   the two checkboxes
+--   role, level   checkboxes
+--   zone    checkbox: activities in the zone I'm in (not on the Dungeons tab, where it never
+--           filters). Dungeons and activities without a zone always pass.
 -- Not filters (reset leaves them): my roles and "new player" (GetMyRoles, IsNewPlayer).
 function Groups:GetFilters()
     local db = CharDB()
@@ -328,17 +330,28 @@ function Groups:SetSubFilter(key)
     Changed()
 end
 
+-- "In my zone": on, and not on the Dungeons tab (hidden there).
+function Groups:ZoneFilterOn()
+    return self:GetFilters().zone == true and self:GetBrowseKind() ~= "dungeons"
+end
+
+-- In the zone I'm in, for "In my zone": dungeons and activities without a zone always are.
+function Groups:InMyZone(l)
+    if not ns.IsActivity(l.dungeon) or not l.zone then return true end
+    return l.zone == ns.MyZone()
+end
+
 -- How many filters are on: a kind, a dungeon or type, each checkbox.
 function Groups:CountFilters()
     local f = self:GetFilters()
     return (self:GetBrowseKind() ~= "all" and 1 or 0) + (self:GetSubFilter() and 1 or 0)
-        + (f.role and 1 or 0) + (f.level and 1 or 0)
+        + (f.role and 1 or 0) + (f.level and 1 or 0) + (self:ZoneFilterOn() and 1 or 0)
 end
 
 -- Everything back to all (my roles and "new player" stay).
 function Groups:ClearFilters()
     local f = self:GetFilters()
-    f.kind, f.sub, f.role, f.level = nil, nil, nil, nil
+    f.kind, f.sub, f.role, f.level, f.zone = nil, nil, nil, nil, nil
     Changed()
 end
 
@@ -357,6 +370,7 @@ function Groups:PassesFilters(l)
     if sub and ns.DungeonKey(l.dungeon) ~= sub then return false end
     if f.role and not self:NeedsMyRole(l) then return false end
     if f.level and not self:AtMyLevel(l) then return false end
+    if self:ZoneFilterOn() and not self:InMyZone(l) then return false end
     return true
 end
 
@@ -1840,6 +1854,10 @@ end
 function Groups:OnLogin()
     ns.On("GROUP_ROSTER_UPDATE", function() Groups:SyncParty() end)
     ns.On("PARTY_LEADER_CHANGED", function() Groups:LeaderChanged() end)
+    -- A new zone: the list again, for "In my zone".
+    ns.On("ZONE_CHANGED_NEW_AREA", function()
+        if Groups:ZoneFilterOn() then Changed() end
+    end)
     ns.Comm.onReady = function(role)
         if role == "sandbox" or role == "ally" then Groups:Resync() end
     end

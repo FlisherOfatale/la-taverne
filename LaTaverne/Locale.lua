@@ -757,6 +757,8 @@ if GetLocale() == "frFR" then
     -- Browse filters
     L["Needs one of my roles"] = "Besoin d'un de mes rôles"
     L["At my level"] = "À mon niveau"
+    L["In my zone"] = "Dans ma zone"
+    L["Activities in the zone you're in. Dungeons, and activities without a zone, are always shown."] = "Les activités de la zone où vous êtes. Les donjons et les activités sans zone sont toujours affichés."
     L["All dungeons"] = "Tous les donjons"
     L["Availability"] = "Disponibilités"
     L["Back"] = "Retour"
@@ -1343,7 +1345,7 @@ if GetLocale() == "frFR" then
     L["From 2 to 40. Shift-click: 5 at a time; the mouse wheel over the number works too. Above 5, the party becomes a raid."] = "De 2 à 40. Maj-clic : 5 à la fois ; la molette sur le nombre marche aussi. Au-delà de 5, le groupe devient un raid."
     L["DPS has no arrows: it's what's left of the size after tanks and healers."] = "Les DPS n'ont pas de flèches : c'est ce qui reste de la taille après les tanks et les soigneurs."
     L["Reset (%d)"] = "Réinitialiser (%d)"
-    L["Shows every group again: all, no dungeon or type chosen, both boxes unticked. Your roles and New player stay."] = "Affiche de nouveau tous les groupes : Tous, aucun donjon ni type choisi, les deux cases décochées. Vos rôles et « nouveau joueur » restent."
+    L["Shows every group again: all, no dungeon or type chosen, every box unticked. Your roles and New player stay."] = "Affiche de nouveau tous les groupes : Tous, aucun donjon ni type choisi, toutes les cases décochées. Vos rôles et « nouveau joueur » restent."
     L["(%d hidden)"] = "(%d masqués)"
     L["Hidden by the filters"] = "Masqués par les filtres"
     L["Click: reset the filters."] = "Clic : réinitialiser les filtres."

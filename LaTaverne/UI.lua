@@ -2360,12 +2360,16 @@ local function BuildGroupsPanel()
     fp.level = FilterCheck(L["At my level"], L["Dungeons, and activities in a zone, at my level (a few levels either way). An activity without a zone is always shown."],
         function() return G:GetFilters().level == true end, function(on) G:SetFilter("level", on) end)
     PlaceAfterLabel(fp.level, fp.role, 24)
+    -- Activities only: hidden on the Dungeons tab.
+    fp.zone = FilterCheck(L["In my zone"], L["Activities in the zone you're in. Dungeons, and activities without a zone, are always shown."],
+        function() return G:GetFilters().zone == true end, function(on) G:SetFilter("zone", on) end)
+    PlaceAfterLabel(fp.zone, fp.level, 24)
 
     -- Reset: everything back to all. Faded when nothing is on (still clickable).
     local reset = NewButton(fp, L["Reset"], 140, 22)
     reset:SetPoint("BOTTOMRIGHT", -8, 7)
     reset:SetScript("OnClick", function() G:ClearFilters() end)
-    WithTooltip(reset, { L["Reset"], L["Shows every group again: all, no dungeon or type chosen, both boxes unticked. Your roles and New player stay."] })
+    WithTooltip(reset, { L["Reset"], L["Shows every group again: all, no dungeon or type chosen, every box unticked. Your roles and New player stay."] })
     fp.reset = reset
 
     function fp:Refresh()
@@ -2375,7 +2379,8 @@ local function BuildGroupsPanel()
         self.types:SetShown(kind == "activities")
         if kind == "dungeons" then self.dungeons:Update() end
         if kind == "activities" then self.types:GenerateMenu() end
-        for _, cb in ipairs({ self.role, self.level }) do cb:SetChecked(cb.get()) end
+        self.zone:SetShown(kind ~= "dungeons")
+        for _, cb in ipairs({ self.role, self.level, self.zone }) do cb:SetChecked(cb.get()) end
         local n = G:CountFilters()
         self.reset:SetText(n > 0 and format(L["Reset (%d)"], n) or L["Reset"])
         self.reset:SetAlpha(n > 0 and 1 or 0.5)
