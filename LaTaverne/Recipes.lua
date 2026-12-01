@@ -258,6 +258,49 @@ function Recipes:Counts()
     return total, per
 end
 
+-- Reagents ------------------------------------------------------------------------
+-- What a recipe needs, read from this client (C_TradeSkillUI.GetRecipeSchematic works with no
+-- profession window open, enchants included): nothing is sent, the asker's own game knows it.
+-- Only the required reagents (reagentType 1, or none given): not the optional ones.
+
+local reagentsOf = {} -- [recipe ID] = { { itemID, need }, ... }, read once (the same all session)
+
+-- The reagents of a recipe, { { itemID = , need = }, ... }, in the game's order. Empty when the
+-- client gives none.
+function Recipes:Reagents(id)
+    if reagentsOf[id] then return reagentsOf[id] end
+    local list = {}
+    local ok, schematic = pcall(C_TradeSkillUI.GetRecipeSchematic, id, false)
+    if not (ok and type(schematic) == "table") then return list end -- (not kept: may come later)
+    for _, slot in ipairs(schematic.reagentSlotSchematics or {}) do
+        local first = type(slot.reagents) == "table" and slot.reagents[1]
+        local need = tonumber(slot.quantityRequired) or 0
+        if (slot.reagentType == nil or slot.reagentType == 1) and first and first.itemID and need > 0 then
+            list[#list + 1] = { itemID = first.itemID, need = need }
+        end
+    end
+    reagentsOf[id] = list
+    return list
+end
+
+-- How many of an item my bags hold (not the bank).
+function Recipes:CountInBags(itemID)
+    local get = (C_Item and C_Item.GetItemCount) or _G.GetItemCount
+    if not get then return 0 end
+    local ok, n = pcall(get, itemID, false)
+    return ok and tonumber(n) or 0
+end
+
+-- Do my bags hold every reagent of this recipe? False when its reagents aren't known.
+function Recipes:HasReagents(id)
+    local list = self:Reagents(id)
+    if #list == 0 then return false end
+    for _, r in ipairs(list) do
+        if self:CountInBags(r.itemID) < r.need then return false end
+    end
+    return true
+end
+
 -- My recipes ----------------------------------------------------------------------
 
 -- Does the character I'm playing know this recipe? Read live, no profession window needed.

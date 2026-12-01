@@ -67,6 +67,13 @@ To start the vouching tests from a clean slate (keeps every setting):
       on its map), the dots beat for 5 s; the lynx tab's menu Flash item and `/taverne map flash`.
 - [ ] Map in a fight: open the world map during a fight with dots on it (guild, allies, group):
       `/taverne errors` shows no new ADDON_ACTION_BLOCKED (SetPassThroughButtons).
+- [ ] Professions reagents: pick a recipe (an item you make, then an enchant): under it, an icon
+      per reagent with "have/need", green or orange, clear of the Search button (it still
+      clicks and shows its tooltip). Hover: the item's tooltip; shift-click: its link in chat.
+      The recipe list's tooltip lists them under "Reagents:". Loot or sell one: the count
+      follows. A reagent the client has never seen: "..." then its name, no error.
+- [ ] Whisper with every reagent in the bags: "... I have the materials."; one missing: the
+      usual text. French client: « Composants : », « J'ai les composants ».
 
 ## 2. Alone: useful, not urgent
 - [ ] Probe: `/taverne probe roster` with the guild window's "show offline members" box unticked

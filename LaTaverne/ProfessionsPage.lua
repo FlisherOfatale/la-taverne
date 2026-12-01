@@ -1,7 +1,8 @@
 -- The Professions page: who in my guild or the allied guilds can make a recipe.
 -- - Left: a search box (a recipe's name, or shift-click an item into it) and the recipes that
 --   match, from this client's own recipe list (Recipes.lua: nothing is asked while typing).
--- - Right: the recipe picked, Search, then the answers as they come: who answered and their
+-- - Right: the recipe picked and its reagents (read from this client: how many my bags hold of
+--   each), Search, then the answers as they come: who answered and their
 --   zone when they share it on the map (or the guild roster shows it), which of their characters know it (an alt is named), available to help,
 --   cooldown, and Whisper (the chat box opened on them, a short text with the item's link,
 --   not sent). My own characters are listed at once.
@@ -50,10 +51,47 @@ end
 -- again once it's there, which drops lines added after it. So my lines are added from the game's
 -- own tooltip hook, which runs on every build (each time for the recipe being shown only).
 local tipFor -- { owner, entry, added }: the recipe GameTooltip shows now
+
+-- Reagent names: from the client's item cache. One it has never seen comes from the server a
+-- moment later (GET_ITEM_INFO_RECEIVED): "..." until then, and the page fills it in.
+local waitingItems = {} -- [item ID] = true: asked for, the page shows it again once it's there
+local function ItemName(itemID)
+    local get = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    local name = get and get(itemID)
+    if name and name ~= "" then return name end
+    waitingItems[itemID] = true
+    if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, itemID) end
+    return nil
+end
+
+local function ItemIcon(itemID)
+    local icon = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(itemID)
+    if not icon then waitingItems[itemID] = true end
+    return icon or "Interface\\Icons\\INV_Misc_QuestionMark"
+end
+
+-- "have/need": green when my bags hold enough, orange when not.
+local function HaveColor(have, need)
+    if have >= need then return 0.13, 1, 0.13 end
+    return 1, 0.6, 0
+end
+
 local function AddRecipeLines(tooltip, entry)
-    local prof = ns.Recipes:ProfessionName(entry.prof)
+    local R = ns.Recipes
+    local prof = R:ProfessionName(entry.prof)
     if prof then tooltip:AddLine(prof, 0.6, 0.6, 0.6) end
-    if ns.Recipes:Knows(entry.id) then tooltip:AddLine(L["You know this recipe."], 0.13, 1, 0.13) end
+    if R:Knows(entry.id) then tooltip:AddLine(L["You know this recipe."], 0.13, 1, 0.13) end
+    local reagents = R:Reagents(entry.id)
+    if #reagents > 0 then
+        tooltip:AddLine(" ")
+        tooltip:AddLine(L["Reagents:"], 1, 0.82, 0)
+        for _, r in ipairs(reagents) do
+            local have = R:CountInBags(r.itemID)
+            local cr, cg, cb = HaveColor(have, r.need)
+            tooltip:AddDoubleLine(format("%d x %s", r.need, ItemName(r.itemID) or "..."),
+                have .. "/" .. r.need, 1, 1, 1, cr, cg, cb)
+        end
+    end
 end
 
 local tipHooked = false
@@ -130,7 +168,9 @@ end
 -- La Taverne doesn't open the game's windows: a clickable name in the chat instead.
 local function Whisper(name, id)
     RecipeLink(id, function(link)
-        local text = format(L["Hi, could you make %s?"], link)
+        -- Every reagent in my bags: said, they know I bring the materials.
+        local text = format(ns.Recipes:HasReagents(id) and L["Hi, could you make %s? I have the materials."]
+            or L["Hi, could you make %s?"], link)
         if ns.GamepadUI() then
             local label = "|cff71d5ff[" .. name .. "]|r"
             local player = GetPlayerLink and GetPlayerLink(name, label) or ("|Hplayer:" .. name .. "|h" .. label .. "|h")
@@ -323,6 +363,78 @@ local function SortedAnswers(q)
     return list
 end
 
+-- Reagents under the recipe picked -------------------------------------------------------------
+-- One icon per reagent with "have/need" next to it. Hover: the item's tooltip; shift-click: its
+-- link in chat (or in the search box while it has the focus: the recipes that make it).
+
+local REAGENT_ICON = 22
+
+local function LinkReagent(itemID)
+    local Item = _G.Item
+    if not (Item and Item.CreateFromItemID) then return end
+    local item = Item:CreateFromItemID(itemID)
+    item:ContinueOnItemLoad(function()
+        local link = item:GetItemLink()
+        if not link then return end
+        local insert = (ChatFrameUtil and ChatFrameUtil.InsertLink) or _G.ChatEdit_InsertLink
+        if insert and insert(link) then return end
+        -- (No chat box open: one is opened with the link.)
+        if _G.ChatFrame_OpenChat then _G.ChatFrame_OpenChat(link) end
+    end)
+end
+
+local function ReagentSlot(strip, i)
+    strip.slots = strip.slots or {}
+    local slot = strip.slots[i]
+    if slot then return slot end
+    slot = CreateFrame("Button", nil, strip)
+    slot:SetHeight(REAGENT_ICON)
+    slot.icon = slot:CreateTexture(nil, "ARTWORK")
+    slot.icon:SetSize(REAGENT_ICON, REAGENT_ICON)
+    slot.icon:SetPoint("LEFT", 0, 0)
+    slot.count = Kit().NewLabel(slot, "", "GameFontHighlightSmall")
+    slot.count:SetPoint("LEFT", slot.icon, "RIGHT", 3, 0)
+    slot:RegisterForClicks("LeftButtonUp")
+    slot:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        if not pcall(GameTooltip.SetItemByID, GameTooltip, self.itemID) then
+            GameTooltip:SetText(ItemName(self.itemID) or "...")
+        end
+        GameTooltip:Show()
+    end)
+    slot:SetScript("OnLeave", GameTooltip_Hide)
+    slot:SetScript("OnClick", function(self)
+        if IsShiftKeyDown() then LinkReagent(self.itemID) end
+    end)
+    strip.slots[i] = slot
+    return slot
+end
+
+-- The strip for the recipe picked: built again when the recipe changes, the counts when the bags
+-- change, an icon when its item comes from the server.
+local function ShowReagents()
+    if not panel then return end
+    local strip = panel.reagents
+    local reagents = selected and ns.Recipes:Reagents(selected) or {}
+    strip:SetShown(#reagents > 0)
+    local x = strip.label:GetStringWidth() + 8
+    for i, r in ipairs(reagents) do
+        local slot = ReagentSlot(strip, i)
+        slot.itemID = r.itemID
+        slot.icon:SetTexture(ItemIcon(r.itemID))
+        local have = ns.Recipes:CountInBags(r.itemID)
+        slot.count:SetText(have .. "/" .. r.need)
+        slot.count:SetTextColor(HaveColor(have, r.need))
+        slot:SetWidth(REAGENT_ICON + 3 + slot.count:GetStringWidth())
+        slot:ClearAllPoints()
+        slot:SetPoint("LEFT", strip, "LEFT", x, 0)
+        slot:Show()
+        x = x + slot:GetWidth() + 12
+    end
+    for i = #reagents + 1, #(strip.slots or {}) do strip.slots[i]:Hide() end
+    strip.shownFor = selected
+end
+
 -- Fill ------------------------------------------------------------------------------------------
 
 local FillLive -- (below)
@@ -352,6 +464,7 @@ Fill = function()
         p.hint:SetText("")
     end
 
+    ShowReagents() -- (the bags may have changed while the page was closed)
     FillLive()
 end
 
@@ -370,6 +483,7 @@ FillLive = function()
         p.chosenName:SetText(entry.name)
         p.chosenProf:SetText(R:ProfessionName(entry.prof) or "")
     end
+    if p.reagents.shownFor ~= selected then ShowReagents() end
 
     -- The question and its answers, when it's about the recipe picked.
     local q = R:GetQuestion()
@@ -489,13 +603,22 @@ function ns.BuildProfessionsPanel()
         Fill()
     end)
 
+    -- Its reagents, under it (below the Search button: never over it).
+    p.reagents = CreateFrame("Frame", nil, right)
+    p.reagents:SetPoint("TOPLEFT", 4, -48)
+    p.reagents:SetPoint("RIGHT", -4, 0)
+    p.reagents:SetHeight(REAGENT_ICON + 4)
+    p.reagents.label = K.NewLabel(p.reagents, L["Reagents:"], "GameFontDisableSmall")
+    p.reagents.label:SetPoint("LEFT", 0, 0)
+    p.reagents:Hide()
+
     p.status = K.NewLabel(right, "", "GameFontHighlightSmall")
-    p.status:SetPoint("TOPLEFT", 4, -52)
+    p.status:SetPoint("TOPLEFT", 4, -80)
     p.status:SetPoint("RIGHT", -4, 0)
     p.status:SetJustifyH("LEFT")
 
     p.answers = K.NewScrollList(right, ANSWER_H, InitAnswer)
-    p.answers:SetPoint("TOPLEFT", 0, -72)
+    p.answers:SetPoint("TOPLEFT", 0, -100)
     p.answers:SetPoint("BOTTOMRIGHT", -20, 0)
 
     -- Bottom: options.
@@ -525,6 +648,29 @@ function ns.BuildProfessionsPanel()
         if wait > 0 then return end
         wait = 1
         FillLive()
+    end)
+    -- The bags changed: the counts again (once for a burst of bag events). An item came from the
+    -- server: its name and icon, in the strip and the recipe tooltip on screen.
+    local events = CreateFrame("Frame", nil, p)
+    for _, event in ipairs({ "BAG_UPDATE_DELAYED", "BAG_UPDATE", "GET_ITEM_INFO_RECEIVED" }) do
+        pcall(events.RegisterEvent, events, event)
+    end
+    local bagsPending = false
+    events:SetScript("OnEvent", function(_, event, itemID)
+        if not p:IsShown() then return end
+        if event == "GET_ITEM_INFO_RECEIVED" then
+            if not waitingItems[itemID] then return end
+            waitingItems[itemID] = nil
+            ShowReagents()
+            local t = tipFor
+            if t and GameTooltip:IsShown() and GameTooltip:GetOwner() == t.owner then RecipeTooltip(t.owner, t.entry) end
+        elseif not bagsPending then
+            bagsPending = true
+            C_Timer.After(0.2, function()
+                bagsPending = false
+                if p:IsShown() then ShowReagents() end
+            end)
+        end
     end)
     -- Leaving the page forgets the question: its answers are for the page only.
     p:SetScript("OnHide", function() ns.Recipes:Forget() end)
