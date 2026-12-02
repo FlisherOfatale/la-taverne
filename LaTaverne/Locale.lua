@@ -1238,6 +1238,8 @@ if GetLocale() == "frFR" then
     L["on their alts %s"] = "sur ses alts %s"
     L["ready in %s"] = "prête dans %s"
     L["Hi, could you make %s?"] = "Salut, pourrais-tu me fabriquer %s ?"
+    L["Hi, could you make %s? I have the materials."] = "Salut, pourrais-tu me fabriquer %s ? J'ai les composants."
+    L["Reagents:"] = "Composants :"
     L["Share my recipes"] = "Partager mes recettes"
     L["When someone in your guild or an allied guild asks who can make a recipe, La Taverne answers for your characters that know it, your alts in the guild or an allied guild included."] = "Quand quelqu'un de votre guilde ou d'une guilde alliée demande qui peut fabriquer une recette, La Taverne répond pour vos personnages qui la connaissent, vos alts de la guilde ou d'une guilde alliée compris."
     L["Untick to stop answering."] = "Décochez pour ne plus répondre."
