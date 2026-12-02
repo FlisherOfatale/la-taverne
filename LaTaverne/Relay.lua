@@ -216,6 +216,13 @@ local function SendingPaused()
     return (ok and on) and true or false
 end
 
+-- A beacon waits (owed) in a chat lockdown, and while La Taverne's channel is being moved after
+-- the game's (about a second, with a second free before the next move, Comm.lua's
+-- KeepChannelsLast): it would be lost.
+local function BeaconWaits()
+    return SendingPaused() or (ns.Comm.IsMoving and ns.Comm:IsMoving()) or false
+end
+
 -- Why I can't do this job right now (a short code, Relay.WhyText), or nil.
 local function CantReason(job)
     if not ns.db.relay.help then return "off" end
@@ -540,7 +547,7 @@ local function Beacon(job)
     local st = jobs[job]
     -- Owed: the tick sends it as soon as the lockdown is over. (An answer to a newcomer's ask, or to
     -- a claim, can't wait for the next regular beacon: they'd hold the job meanwhile, both of us.)
-    if SendingPaused() then
+    if BeaconWaits() then
         st.beaconOwed = true
         return
     end
@@ -1592,7 +1599,7 @@ local function TickJob(job)
                 AskAfterLockdown()
             end
             if not (st.quietUntil and now < st.quietUntil)
-                and (now - st.lastBeacon >= BEACON_EVERY or (st.beaconOwed and not SendingPaused())) then
+                and (now - st.lastBeacon >= BEACON_EVERY or (st.beaconOwed and not BeaconWaits())) then
                 Beacon(job)
             end
         end
@@ -1812,7 +1819,7 @@ local function SelfCheck(job)
     Check("state", job, st.holding and (st.free or st.holder ~= nil),
         "self-check: %s: you hold it, and an election is open or another holder is named", job)
     -- My beacon late, nothing holding it back (TickJob sends it every BEACON_EVERY).
-    Check("beacon", job, st.holding and not SendingPaused() and not (st.quietUntil and now < st.quietUntil)
+    Check("beacon", job, st.holding and not BeaconWaits() and not (st.quietUntil and now < st.quietUntil)
         and now - st.lastBeacon > CHECK_BEACON,
         "self-check: %s: your beacon is %d s late", job, math.floor(now - st.lastBeacon))
     -- An election that doesn't end while I could take part all along (not while I can't claim:

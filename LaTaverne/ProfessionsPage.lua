@@ -82,15 +82,17 @@ local function AddRecipeLines(tooltip, entry)
     if prof then tooltip:AddLine(prof, 0.6, 0.6, 0.6) end
     if R:Knows(entry.id) then tooltip:AddLine(L["You know this recipe."], 0.13, 1, 0.13) end
     local reagents = R:Reagents(entry.id)
-    if #reagents > 0 then
+    if #reagents > 0 or reagents.unread then
         tooltip:AddLine(" ")
         tooltip:AddLine(L["Reagents:"], 1, 0.82, 0)
         for _, r in ipairs(reagents) do
-            local have = R:CountInBags(r.itemID)
+            local have = R:HaveOf(r)
             local cr, cg, cb = HaveColor(have, r.need)
             tooltip:AddDoubleLine(format("%d x %s", r.need, ItemName(r.itemID) or "..."),
                 have .. "/" .. r.need, 1, 1, 1, cr, cg, cb)
         end
+        -- (a reagent that isn't an item, or that the game doesn't give: there's more)
+        if reagents.unread then tooltip:AddLine("...", 0.6, 0.6, 0.6) end
     end
 end
 
@@ -415,14 +417,15 @@ end
 local function ShowReagents()
     if not panel then return end
     local strip = panel.reagents
-    local reagents = selected and ns.Recipes:Reagents(selected) or {}
+    local reagents, whole = {}, true
+    if selected then reagents, whole = ns.Recipes:Reagents(selected) end
     strip:SetShown(#reagents > 0)
     local x = strip.label:GetStringWidth() + 8
     for i, r in ipairs(reagents) do
         local slot = ReagentSlot(strip, i)
         slot.itemID = r.itemID
         slot.icon:SetTexture(ItemIcon(r.itemID))
-        local have = ns.Recipes:CountInBags(r.itemID)
+        local have = ns.Recipes:HaveOf(r)
         slot.count:SetText(have .. "/" .. r.need)
         slot.count:SetTextColor(HaveColor(have, r.need))
         slot:SetWidth(REAGENT_ICON + 3 + slot.count:GetStringWidth())
@@ -433,6 +436,17 @@ local function ShowReagents()
     end
     for i = #reagents + 1, #(strip.slots or {}) do strip.slots[i]:Hide() end
     strip.shownFor = selected
+    -- (the recipe not given by the game yet: look again in a moment; at most 10 times for one
+    -- recipe)
+    if strip.triesFor ~= selected then strip.triesFor, strip.tries = selected, 0 end
+    if selected and not whole and not strip.retry and strip.tries < 10 then
+        strip.retry, strip.tries = true, strip.tries + 1
+        C_Timer.After(1, function()
+            strip.retry = false
+            -- (another recipe picked meanwhile: looked at too, it couldn't ask for its own)
+            if panel and panel:IsShown() then ShowReagents() end
+        end)
+    end
 end
 
 -- Fill ------------------------------------------------------------------------------------------

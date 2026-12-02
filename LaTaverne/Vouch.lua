@@ -937,8 +937,9 @@ end
 
 -- The game's /who: a player's guild straight from the server, first-hand like a sighting. The
 -- game runs it only right after a click (or a typed command), never from a timer: each lookup is
--- one click on the Alliance page. One at a time. Every result goes into the ledger with the guild
--- the game shows.
+-- one click on the Alliance page. One at a time. The player looked up goes into the ledger with
+-- the guild the game shows; the other results (a search matches part of a name) as a sighting
+-- would: only the players that matter (Record).
 local WHO_WAIT = 5 -- seconds for the results; none by then: the game refused it (too soon after another)
 local whoPending   -- { key, name, timer, toUi (the setting before) }
 local whoFrame
@@ -989,14 +990,21 @@ local function OnWhoList()
             results[#results + 1] = { key = key, name = name, guild = guild }
         end
     end
-    -- Not the answer to my lookup (the player's own /who meanwhile, or the Who window's): left
-    -- alone, and still waiting for mine. Mine: the player asked for, or nobody (not online).
+    -- Not the answer to my lookup (the player's own /who meanwhile, the Who window's, or mine
+    -- matching only longer names: can't be told apart): left alone, still waiting for mine; the
+    -- timeout then says both. Mine: the player asked for, or nobody (not online).
     if not found and shown > 0 then return end
+    -- The player looked up, and the others as a sighting would (Record: only players that
+    -- matter here).
     local me = ns.FullName("player")
     for _, r in ipairs(results) do
         if type(r.guild) == "string" and r.guild ~= "" then
-            Write(r.key, r.name, r.guild, "who", me, 1, 0)
-            if players[r.key] then Recheck(players[r.key]) end
+            if r.key == q.key then
+                Write(r.key, r.name, r.guild, "who", me, 1, 0)
+                if players[r.key] then Recheck(players[r.key]) end
+            else
+                Record(r.name, r.guild, "who")
+            end
         end
     end
     if not found then
@@ -1026,7 +1034,7 @@ local function WhoSend(filter, q)
     end
     q.timer = C_Timer.NewTimer(WHO_WAIT, function()
         if whoPending == q then
-            WhoDone(L["No answer to the /who search: the game allows one every few seconds, and only right after a click. Try again in a moment."])
+            WhoDone(format(L["No answer to the /who search for %s: not online under that name (the search matches part of a name), or the game refused it (one every few seconds, only right after a click). Try again in a moment."], q.name))
         end
     end)
     Changed()

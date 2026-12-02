@@ -263,24 +263,39 @@ end
 -- profession window open, enchants included): nothing is sent, the asker's own game knows it.
 -- Only the required reagents (reagentType 1, or none given): not the optional ones.
 
-local reagentsOf = {} -- [recipe ID] = { { itemID, need }, ... }, read once (the same all session)
+local reagentsOf = {} -- [recipe ID] = { { itemID, need, items }, ... }, read once (the same all session)
 
--- The reagents of a recipe, { { itemID = , need = }, ... }, in the game's order. Empty when the
--- client gives none.
+-- The reagents of a recipe, { { itemID = , need = , items = }, ... }, in the game's order. itemID:
+-- the one shown; items: every item the slot takes (quality tiers, alternatives), itemID first.
+-- Empty when the client gives none. Second return: whether the list is whole: not when the client
+-- gave no recipe (not kept then, read again next time: it may come later). A required slot with
+-- no item (a currency, or none given) isn't listed: list.unread is set then (never "I have the
+-- materials", the tooltip shows "...").
 function Recipes:Reagents(id)
-    if reagentsOf[id] then return reagentsOf[id] end
+    if reagentsOf[id] then return reagentsOf[id], true end
     local list = {}
     local ok, schematic = pcall(C_TradeSkillUI.GetRecipeSchematic, id, false)
-    if not (ok and type(schematic) == "table") then return list end -- (not kept: may come later)
-    for _, slot in ipairs(schematic.reagentSlotSchematics or {}) do
-        local first = type(slot.reagents) == "table" and slot.reagents[1]
+    if not (ok and type(schematic) == "table") then return list, false end -- (may come later)
+    local slots = schematic.reagentSlotSchematics or {}
+    for _, slot in ipairs(slots) do
         local need = tonumber(slot.quantityRequired) or 0
-        if (slot.reagentType == nil or slot.reagentType == 1) and first and first.itemID and need > 0 then
-            list[#list + 1] = { itemID = first.itemID, need = need }
+        if (slot.reagentType == nil or slot.reagentType == 1) and need > 0 then
+            local items, seen = {}, {}
+            for _, r in ipairs(type(slot.reagents) == "table" and slot.reagents or {}) do
+                if type(r) == "table" and r.itemID and not seen[r.itemID] then
+                    seen[r.itemID] = true
+                    items[#items + 1] = r.itemID
+                end
+            end
+            if #items > 0 then
+                list[#list + 1] = { itemID = items[1], need = need, items = items }
+            else
+                list.unread = true
+            end
         end
     end
     reagentsOf[id] = list
-    return list
+    return list, true
 end
 
 -- How many of an item my bags hold (not the bank).
@@ -291,12 +306,19 @@ function Recipes:CountInBags(itemID)
     return ok and tonumber(n) or 0
 end
 
+-- How many of a reagent my bags hold: every item its slot takes.
+function Recipes:HaveOf(r)
+    local n = 0
+    for _, itemID in ipairs(r.items or { r.itemID }) do n = n + self:CountInBags(itemID) end
+    return n
+end
+
 -- Do my bags hold every reagent of this recipe? False when its reagents aren't known.
 function Recipes:HasReagents(id)
-    local list = self:Reagents(id)
-    if #list == 0 then return false end
+    local list, whole = self:Reagents(id)
+    if #list == 0 or not whole or list.unread then return false end
     for _, r in ipairs(list) do
-        if self:CountInBags(r.itemID) < r.need then return false end
+        if self:HaveOf(r) < r.need then return false end
     end
     return true
 end

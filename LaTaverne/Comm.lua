@@ -419,6 +419,11 @@ local SWAPS_MAX, DRAIN_TRIES, DRAIN_EVERY, DRAIN_LATER = 30, 15, 2, 30
 local swaps, orderPending, drainTries = 0, false, 0
 local moving = false
 
+-- A channel being moved (about a second): what can't be queued fails meanwhile. The relay's
+-- beacon waits it out (owed, as in a chat lockdown); its claims and chat lines are tried again
+-- as when the channel isn't ready.
+function Comm:IsMoving() return moving end
+
 local function IsMine(name)
     if ChannelByName(name) then return true end
     local lower = name:lower()
@@ -434,7 +439,8 @@ local function HideMine(_, _, ...)
 end
 local AddFilter = (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter) or ChatFrame_AddMessageEventFilter
 if AddFilter then
-    for _, event in ipairs({ "CHAT_MSG_CHANNEL", "CHAT_MSG_CHANNEL_NOTICE", "CHAT_MSG_CHANNEL_NOTICE_USER" }) do
+    for _, event in ipairs({ "CHAT_MSG_CHANNEL", "CHAT_MSG_CHANNEL_NOTICE", "CHAT_MSG_CHANNEL_NOTICE_USER",
+        "CHAT_MSG_CHANNEL_JOIN", "CHAT_MSG_CHANNEL_LEAVE" }) do
         AddFilter(event, HideMine)
     end
 end
@@ -509,14 +515,19 @@ function Comm:KeepChannelsLast()
             -- (the game applies it a moment later: look again then for the next one)
             orderPending = true
             C_Timer.After(1, function()
-                orderPending, moving = false, false
+                moving = false
                 local ok, now = pcall(GetChannelName, a.name)
                 if colours and ok and now == b.id then
                     pcall(ChangeChatColor, ta, colours[4], colours[5], colours[6])
                     pcall(ChangeChatColor, tb, colours[1], colours[2], colours[3])
                 end
                 FlushQueue()
-                Comm:KeepChannelsLast()
+                -- (the next swap a second later: what waited for this one goes first, such as the
+                -- relay's beacon, Relay.lua's BeaconWaits)
+                C_Timer.After(1, function()
+                    orderPending = false
+                    Comm:KeepChannelsLast()
+                end)
             end)
             return
         end
