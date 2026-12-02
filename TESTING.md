@@ -114,6 +114,10 @@ passed: see "Done").
       A's list.
 - [ ] Recruiting popups: two recruiters turning on within a few seconds: one popup naming both,
       or the second after the first is closed, never one replacing the other unread.
+- [ ] Recruiting, seeing yourself: tick Available to recruit: you appear in your own "Recruiting
+      now" list, marked "(you)" (in green), with no Whisper button; in a dungeon, "in a dungeon" like
+      the others. Untick it: your row goes away. You never count in "Recruiting now: N" (minimap
+      tooltip) and never get a popup about yourself.
 
 ## 4. With a second player: later
 - [ ] Activity handed to a player on 1.5.0 (lead passed in the party): known, their version can't

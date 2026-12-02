@@ -972,6 +972,7 @@ if GetLocale() == "frFR" then
     L["Relays"] = "Relais"
     L["No Guild Alliance: nothing to relay."] = "Pas d'alliance de guildes : rien à relayer."
     L["(your guild)"] = "(votre guilde)"
+    L["(you)"] = "(vous)"
     L["%s (%s), heard %d s ago, relaying since %s"] = "%s (%s), entendu il y a %d s, relaie depuis %s"
     L["last minute: %d lines, %d messages (%d bytes), budget about %d%%, max queue %d, throttled %d"] = "dernière minute : %d lignes, %d messages (%d octets), budget environ %d %%, file max %d, retenus %d"
     L["last minute: %d lines, max queue %d"] = "dernière minute : %d lignes, file max %d"
