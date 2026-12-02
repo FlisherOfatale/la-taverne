@@ -100,7 +100,7 @@ passed: see "Done").
 - [ ] Vouching: auto-invite in "Right away" mode: an allied player not checked yet (or disputed)
       is queued for a click, not invited.
 - [ ] Alliance page, /who of a relay: another guild's relay "(not checked yet)" (after
-      `/taverne clearcache`, for example) has a "/who" button on its row. One click: a chat line
+      `/taverne clearcache`, for example) has a "Check identity" button on its row. One click: a chat line
       "/who: ... is in ...", the game's Who window stays closed, the mark goes and the button with
       it. A second click right after (another unchecked relay): greyed while the first runs, then
       "No answer..." if the game refuses it. Your own `/who` still prints in the chat after.

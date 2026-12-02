@@ -4509,7 +4509,7 @@ local function InitAllianceRow(row, item)
         end)
         -- Another guild's relay not checked yet: a /who of it, next to its name (what it passes on
         -- is only as checked as it is).
-        row.who = NewButton(row, "/who", 56, 18)
+        row.who = NewButton(row, L["Check identity"], 120, 18)
         row.who:SetPoint("RIGHT", row.seen, "LEFT", -8, 0)
         row.who:SetFrameLevel(row.hit:GetFrameLevel() + 2)
         row.who:SetScript("OnClick", function(self) if self.name then ns.Vouch:WhoPlayer(self.name) end end)

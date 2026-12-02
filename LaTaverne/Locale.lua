@@ -443,6 +443,7 @@ if GetLocale() == "frFR" then
     -- Alliance page: the game's /who (Vouch.lua), and the right-click menu on a player
     L["the game's /who"] = "le /who du jeu"
     L["Check with /who"] = "Vérifier avec /who"
+    L["Check identity"] = "Vérifier l'identité"
     L["The game says which guild this player is in: proof no player can fake. One search every few seconds."] = "Le jeu dit dans quelle guilde est ce joueur : une preuve qu'aucun joueur ne peut falsifier. Une recherche toutes les quelques secondes."
     L["Invite to a group"] = "Inviter dans un groupe"
     L["This relay isn't checked yet: what it passes on isn't either. The game says which guild it is in: proof no player can fake."] = "Ce relais n'est pas encore vérifié : ce qu'il transmet non plus. Le jeu dit dans quelle guilde il est : une preuve qu'aucun joueur ne peut falsifier."
