@@ -127,6 +127,9 @@ passed: see "Done").
       with /who" (one chat line: in which guild, not online, or no guild), Whisper and Invite to
       a group; a confirmed one or a player of your guild, Whisper and Invite only. The relayed
       players (without La Taverne) the same.
+- [ ] Vouching, a player who changes guild (B leaves A's guild for an allied one): A, who saw B
+      in the guild today, sees B on the Alliance page under the new guild within a few minutes
+      (B's next hello), not denied for a day. Before the fix, B's messages were all dropped.
 - [ ] Recruiting across two guilds (PC A in one guild, PC B in an allied one): B looks for a
       recruiter of A's guild; A ticks Available to recruit: B gets the popup ("... is recruiting
       for ... [TAG] now"), Whisper opens the chat on A. A sees B in its list (no popup), with

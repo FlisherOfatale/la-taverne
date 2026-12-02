@@ -139,8 +139,18 @@ local function Better(t, tier, best)
     return tier < (best.tier or 1)
 end
 
+-- Left that guild since: a roster of it saved after t, complete, without them. A record "in" it
+-- from before then says nothing anymore (a player who changed guild isn't held to the old one
+-- for a day).
+local function LeftSince(key, guild, t)
+    local snap = type(guild) == "string" and (Snapshots() or {})[strtrim(guild):lower()]
+    return type(snap) == "table" and type(snap.names) == "table" and not snap.partial
+        and type(snap.t) == "number" and snap.t > t and not snap.names[key]
+end
+
 -- The record that decides about a claim of this guild, or nil. A record "in" any guild decides
--- (another guild than the claim: against it); "out" of another guild says nothing about it.
+-- (another guild than the claim: against it), unless they left that guild since; "out" of
+-- another guild says nothing about it.
 local function Evidence(key, claimed)
     if not key or type(claimed) ~= "string" then return nil end
     local now = GetServerTime()
@@ -150,6 +160,7 @@ local function Evidence(key, claimed)
     if type(item) == "table" and type(item.recs) == "table" then
         for _, rec in ipairs(item.recs) do
             if now - rec.t < (TIER_KEEP[rec.tier or 1] or 0) and (rec.ok or SameGuild(rec.g, claimed))
+                and not (rec.ok and LeftSince(key, rec.g, rec.t))
                 and Better(rec.t, rec.tier or 1, best) then
                 best = rec
             end
