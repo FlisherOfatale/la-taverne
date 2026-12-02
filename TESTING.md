@@ -130,6 +130,10 @@ passed: see "Done").
 - [ ] Vouching, a player who changes guild (B leaves A's guild for an allied one): A, who saw B
       in the guild today, sees B on the Alliance page under the new guild within a few minutes
       (B's next hello), not denied for a day. Before the fix, B's messages were all dropped.
+- [ ] Vouching, a move between two allied guilds seen by a third (C targeted B in guild 1 today;
+      B moves to allied guild 2): C sees B, "disputed" at first, then confirmed once a member of
+      guild 2 answers. Someone of guild 1 claiming guild 2 without moving: a member of guild 2
+      online says no, and C hides them (denied).
 - [ ] Recruiting across two guilds (PC A in one guild, PC B in an allied one): B looks for a
       recruiter of A's guild; A ticks Available to recruit: B gets the popup ("... is recruiting
       for ... [TAG] now"), Whisper opens the chat on A. A sees B in its list (no popup), with

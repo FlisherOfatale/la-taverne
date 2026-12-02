@@ -183,11 +183,21 @@ local function Evidence(key, claimed)
     return best
 end
 
--- What a deciding record says about a claim. Seen in another guild long ago: they may have
--- moved since, only disputed. Missing from an old roster: disputed too.
+-- Seen in one guild of the alliance, claiming another one: players move between the allied
+-- guilds (an alt to the alts' guild, a recruit), so it's only a doubt, never a denial. That
+-- guild's members are asked, and a "no" from one I vouch for still denies them.
+local function InAlliance(guild) return ns.Alliance:IsAllied(guild) or ns.Guild:IsMyGuild(guild) end
+local function Moved(rec, claimed)
+    return rec.ok and not SameGuild(rec.g, claimed) and InAlliance(rec.g) and InAlliance(claimed)
+end
+
+-- What a deciding record says about a claim. Seen in another guild long ago, or in another
+-- guild of the alliance: they may have moved since, only disputed. Missing from an old roster:
+-- disputed too.
 local function Verdict(rec, claimed)
     if not rec.ok then return "disputed" end
     if SameGuild(rec.g, claimed) then return "confirmed" end
+    if Moved(rec, claimed) then return "disputed" end
     return GetServerTime() - rec.t < OTHER_DENY and "denied" or "disputed"
 end
 
@@ -210,13 +220,14 @@ end
 
 -- A player's state: the evidence first, the answers otherwise. Returns the state and the
 -- deciding record (nil when the answers decide).
--- Only a doubt (missing from an old roster, Evidence): a trusted answer still decides when it
--- said yes or no; otherwise disputed. The questions go on meanwhile (Gate).
-local function Absence(rec) return rec ~= nil and not rec.ok end
+-- Only a doubt (missing from an old roster, Evidence, or seen in another guild of the alliance):
+-- a trusted answer still decides when it said yes or no; otherwise disputed. The questions go on
+-- meanwhile (Gate).
+local function Absence(rec, claimed) return rec ~= nil and (not rec.ok or Moved(rec, claimed)) end
 
 local function StateOf(entry)
     local rec = Evidence(ns.NameKey(entry.name), entry.guild)
-    if Absence(rec) and Trusted(entry) and (entry.state == "confirmed" or entry.state == "denied") then
+    if Absence(rec, entry.guild) and Trusted(entry) and (entry.state == "confirmed" or entry.state == "denied") then
         return entry.state, nil
     end
     if rec then return Verdict(rec, entry.guild), rec end
@@ -596,7 +607,7 @@ function Vouch:Gate(sender, guild, fn, passive)
     if passive and state ~= "denied" then
         -- "check" (a relay's claims, beacons and map batches): not held, but asked about like a
         -- sender who talks.
-        if passive == "check" and (not rec or Absence(rec)) and not Fresh(entry) and not entry.timer then Ask(entry) end
+        if passive == "check" and (not rec or Absence(rec, entry.guild)) and not Fresh(entry) and not entry.timer then Ask(entry) end
         if (passive ~= "quiet" and passive ~= "check") or isNew then Changed() end
         fn()
         return true
@@ -617,7 +628,7 @@ function Vouch:Gate(sender, guild, fn, passive)
     if state == "confirmed" or state == "unverified" or state == "disputed" then
         -- Old answer (and no evidence, or only a doubt): let it through and ask again in the
         -- background.
-        if (not rec or Absence(rec)) and not Fresh(entry) and not entry.timer then Ask(entry) end
+        if (not rec or Absence(rec, entry.guild)) and not Fresh(entry) and not entry.timer then Ask(entry) end
         Changed()
         fn()
         return true
