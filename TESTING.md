@@ -118,6 +118,15 @@ passed: see "Done").
       with one chat line saying why, and a hidden-message count on their Alliance page row.
 - [ ] Vouching: auto-invite in "Right away" mode: an allied player not checked yet (or disputed)
       is queued for a click, not invited.
+- [ ] Alliance page, /who of a relay: another guild's relay "(not checked yet)" (after
+      `/taverne clearcache`, for example) has a "Check identity" button on its row. One click: a chat line
+      "/who: ... is in ...", the game's Who window stays closed, the mark goes and the button with
+      it. A second click right after (another unchecked relay): greyed while the first runs, then
+      "No answer..." if the game refuses it. Your own `/who` still prints in the chat after.
+- [ ] Alliance page, right-click on a player: an allied player not confirmed yet gets "Check
+      with /who" (one chat line: in which guild, not online, or no guild), Whisper and Invite to
+      a group; a confirmed one or a player of your guild, Whisper and Invite only. The relayed
+      players (without La Taverne) the same.
 - [ ] Recruiting across two guilds (PC A in one guild, PC B in an allied one): B looks for a
       recruiter of A's guild; A ticks Available to recruit: B gets the popup ("... is recruiting
       for ... [TAG] now"), Whisper opens the chat on A. A sees B in its list (no popup), with
@@ -133,6 +142,10 @@ passed: see "Done").
       A's list.
 - [ ] Recruiting popups: two recruiters turning on within a few seconds: one popup naming both,
       or the second after the first is closed, never one replacing the other unread.
+- [ ] Recruiting, seeing yourself: tick Available to recruit: you appear in your own "Recruiting
+      now" list, marked "(you)" (in green), with no Whisper button; in a dungeon, "in a dungeon" like
+      the others. Untick it: your row goes away. You never count in "Recruiting now: N" (minimap
+      tooltip) and never get a popup about yourself.
 
 ## 4. With a second player: later
 - [ ] Activity handed to a player on 1.5.0 (lead passed in the party): known, their version can't

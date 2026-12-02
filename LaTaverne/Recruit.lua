@@ -300,9 +300,19 @@ local function Sorted(list)
     return out
 end
 
--- Available recruiters of the allied guilds, by guild then name.
-function Recruit:GetRecruiters()
-    return Sorted(recruiters)
+-- Available recruiters of the allied guilds, by guild then name. withMe: me too while I'm
+-- available to recruit (marked me = true), to see that the others see me; never in the counts
+-- or the popups.
+function Recruit:GetRecruiters(withMe)
+    if not (withMe and self:IsRecruiting() and ns.Alliance:IsActive()) then return Sorted(recruiters) end
+    local list = {}
+    for key, e in pairs(recruiters) do list[key] = e end
+    local name, guild = ns.FullName("player"), ns.Guild:GetName()
+    local _, class = UnitClass("player")
+    local me = { key = ns.NameKey(name), name = name, guild = guild, tag = guild and ns.Alliance:GetTag(guild),
+        inst = InDungeon() or nil, class = class, level = UnitLevel("player"), me = true }
+    list[me.key] = me
+    return Sorted(list)
 end
 
 -- How many of them can help me: recruiters of the guilds my request goes out to.

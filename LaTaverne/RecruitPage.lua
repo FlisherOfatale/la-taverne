@@ -85,7 +85,10 @@ local function InitRecruiter(row, e)
         row.whisper:SetScript("OnClick", function(self) ns.Recruit.Whisper(self:GetParent().entry.name) end)
     end
     row.entry = e
-    row.name:SetText(Who(e))
+    -- (my own row: marked, nobody to whisper)
+    row.name:SetText(e.me and (K.ClassColored(e.name, e.class) .. "  |cff40ff40" .. L["(you)"] .. "|r"
+        .. (e.tag and ("  |cff8fb8e8[" .. e.tag .. "]|r") or "")) or Who(e))
+    row.whisper:SetShown(not e.me)
     row.info:SetText((e.guild or "?"):gsub("|", "||") .. (e.inst and ("  |cff808080(" .. L["in a dungeon"] .. ")|r") or ""))
 end
 
@@ -241,8 +244,9 @@ Fill = function()
         p.joinState:SetText(" ") -- (one line high even when empty: the list's title goes under it)
     end
 
-    K.SetListData(p.recruiters, R:GetRecruiters())
-    p.rightHint:SetShown(#R:GetRecruiters() == 0)
+    local recruiters = R:GetRecruiters(true) -- (me too while I'm available)
+    K.SetListData(p.recruiters, recruiters)
+    p.rightHint:SetShown(#recruiters == 0)
 end
 
 -- Page ------------------------------------------------------------------------------------------
