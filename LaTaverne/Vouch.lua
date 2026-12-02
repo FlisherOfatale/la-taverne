@@ -811,8 +811,9 @@ function Vouch:GetPlayers()
             list[#list + 1] = item
         end
     end
+    -- (not one in my guild now: they moved to it since, and they're my guildmate, not an ally)
     for key, item in pairs(Memory() or {}) do
-        if not players[key] then
+        if not players[key] and not ns.Guild:IsMember(item.name) then
             list[#list + 1] = { name = item.name, guild = item.guild, tag = ns.Alliance:GetTag(item.guild),
                 class = item.class, level = item.level, seen = item.seen, remembered = true, online = false }
         end
