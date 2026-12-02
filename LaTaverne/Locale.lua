@@ -454,7 +454,7 @@ if GetLocale() == "frFR" then
     L["/who: %s isn't in a guild."] = "/who : %s n'est dans aucune guilde."
     L["/who: %s is in %s."] = "/who : %s est dans %s."
     L["The game refused the /who search."] = "Le jeu a refusé la recherche /who."
-    L["No answer to the /who search: the game allows one every few seconds. Try again in a moment."] = "Pas de réponse à la recherche /who : le jeu en permet une toutes les quelques secondes. Réessayez dans un instant."
+    L["No answer to the /who search: the game allows one every few seconds, and only right after a click. Try again in a moment."] = "Pas de réponse à la recherche /who : le jeu en permet une toutes les quelques secondes, et seulement juste après un clic. Réessayez dans un instant."
     L["waiting"] = "en attente"
     L["guild chat"] = "chat de guilde"
     L["allied guild"] = "guilde alliée"

@@ -940,20 +940,33 @@ end
 -- one click on the Alliance page. One at a time. Every result goes into the ledger with the guild
 -- the game shows.
 local WHO_WAIT = 5 -- seconds for the results; none by then: the game refused it (too soon after another)
-local whoPending   -- { key, name, timer }
+local whoPending   -- { key, name, timer, toUi (the setting before) }
 local whoFrame
 
 local function WhoToUi(on)
     if C_FriendList and C_FriendList.SetWhoToUi then pcall(C_FriendList.SetWhoToUi, on) end
 end
 
+-- The setting as it is (another addon, or the player, may keep it on); nil when the game won't say.
+local function WhoToUiNow()
+    local get = C_FriendList and C_FriendList.GetWhoToUi
+    if not get then return nil end
+    local ok, on = pcall(get)
+    if ok then return on and true or false end
+    return nil
+end
+
 local function WhoDone(text)
     local q = whoPending
     whoPending = nil
     if q and q.timer then q.timer:Cancel() end
-    -- (Results go to the game's Who list, not the chat, only while asked: the game's Who window
-    -- asks it too while it's open.)
-    if not (FriendsFrame and FriendsFrame:IsShown()) then WhoToUi(false) end
+    -- (Results go to the game's Who list, not the chat, only while asked: back as it was before,
+    -- or off unless the game's Who window is open, which asks it too.)
+    if q and q.toUi ~= nil then
+        WhoToUi(q.toUi or (FriendsFrame and FriendsFrame:IsShown()) or false)
+    elseif not (FriendsFrame and FriendsFrame:IsShown()) then
+        WhoToUi(false)
+    end
     if text then ns.Print(text) end
     Changed()
 end
@@ -964,18 +977,26 @@ local function OnWhoList()
     local api = C_FriendList
     local shown = 0
     if api and api.GetNumWhoResults then shown = api.GetNumWhoResults() end
-    local me, found = ns.FullName("player"), nil
-    for i = 1, tonumber(shown) or 0 do
+    shown = tonumber(shown) or 0
+    local results, found = {}, nil
+    for i = 1, shown do
         local info = api.GetWhoInfo and api.GetWhoInfo(i)
         local name = type(info) == "table" and info.fullName or nil
         local guild = type(info) == "table" and info.fullGuildName or nil
         if type(name) == "string" and name ~= "" and not IsSecret(name) and not IsSecret(guild) then
             local key = ns.NameKey(name)
             if key == q.key then found = { name = name, guild = guild } end
-            if type(guild) == "string" and guild ~= "" then
-                Write(key, name, guild, "who", me, 1, 0)
-                if players[key] then Recheck(players[key]) end
-            end
+            results[#results + 1] = { key = key, name = name, guild = guild }
+        end
+    end
+    -- Not the answer to my lookup (the player's own /who meanwhile, or the Who window's): left
+    -- alone, and still waiting for mine. Mine: the player asked for, or nobody (not online).
+    if not found and shown > 0 then return end
+    local me = ns.FullName("player")
+    for _, r in ipairs(results) do
+        if type(r.guild) == "string" and r.guild ~= "" then
+            Write(r.key, r.name, r.guild, "who", me, 1, 0)
+            if players[r.key] then Recheck(players[r.key]) end
         end
     end
     if not found then
@@ -996,6 +1017,7 @@ local function WhoSend(filter, q)
         whoFrame:RegisterEvent("WHO_LIST_UPDATE")
         whoFrame:SetScript("OnEvent", OnWhoList)
     end
+    q.toUi = WhoToUiNow()
     whoPending = q
     WhoToUi(true)
     if not pcall(send, filter) then
@@ -1004,7 +1026,7 @@ local function WhoSend(filter, q)
     end
     q.timer = C_Timer.NewTimer(WHO_WAIT, function()
         if whoPending == q then
-            WhoDone(L["No answer to the /who search: the game allows one every few seconds. Try again in a moment."])
+            WhoDone(L["No answer to the /who search: the game allows one every few seconds, and only right after a click. Try again in a moment."])
         end
     end)
     Changed()

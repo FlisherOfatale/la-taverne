@@ -4510,6 +4510,9 @@ local function InitAllianceRow(row, item)
         -- Another guild's relay not checked yet: a /who of it, next to its name (what it passes on
         -- is only as checked as it is).
         row.who = NewButton(row, L["Check identity"], 120, 18)
+        -- (as wide as its text, in any language: the relay's state keeps the rest of the row)
+        local text = row.who:GetFontString()
+        if text then row.who:SetWidth(math.ceil(text:GetStringWidth()) + 20) end
         row.who:SetPoint("RIGHT", row.seen, "LEFT", -8, 0)
         row.who:SetFrameLevel(row.hit:GetFrameLevel() + 2)
         row.who:SetScript("OnClick", function(self) if self.name then ns.Vouch:WhoPlayer(self.name) end end)
@@ -4571,7 +4574,7 @@ local function InitAllianceRow(row, item)
         if (p.hidden or 0) > 0 then tip[#tip + 1] = format(L["%d messages hidden this session."], p.hidden) end
         if p.seen then tip[#tip + 1] = L["Last heard from:"] .. " " .. Ago(p.seen) end
         AddTierLine(tip, p.tierLine)
-        tip[#tip + 1] = "|cff808080" .. (p.state == "confirmed" and L["Right-click: whisper, invite."]
+        tip[#tip + 1] = "|cff808080" .. ((p.state == "confirmed" or not ns.Vouch:CanWho()) and L["Right-click: whisper, invite."]
             or L["Right-click: /who, whisper, invite."]) .. "|r"
         row.hit.tooltip = tip
         row.seen:SetText(p.seen and Ago(p.seen) or "")
@@ -4611,7 +4614,7 @@ local function InitAllianceRow(row, item)
         local level = LevelLine(p.level)
         if level then table.insert(row.hit.tooltip, 2, level) end
         row.hit.tooltip[#row.hit.tooltip + 1] = "|cff808080"
-            .. ((item.mine or p.state == "confirmed") and L["Right-click: whisper, invite."]
+            .. ((item.mine or p.state == "confirmed" or not ns.Vouch:CanWho()) and L["Right-click: whisper, invite."]
                 or L["Right-click: /who, whisper, invite."]) .. "|r"
         row.seen:SetText(p.seen and Ago(p.seen) or "")
     else
