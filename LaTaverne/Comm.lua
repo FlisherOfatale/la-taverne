@@ -451,6 +451,28 @@ local function JoinedChannels()
     return out
 end
 
+-- Messages already handed to ChatThrottleLib for a channel, by number (any addon's, mine too):
+-- a swap would send them to the channel taking that number. (La Taverne's own queues don't
+-- matter: their channel is looked up when they go.)
+local function ChannelMessagesWaiting()
+    local ctl = _G.ChatThrottleLib
+    if not (ctl and ctl.Prio and ctl.bQueueing) then return false end
+    for _, prio in pairs(ctl.Prio) do
+        for _, ring in ipairs({ prio.Ring, prio.Blocked }) do
+            local start = ring and ring.pos
+            local pipe, n = start, 0
+            while pipe do
+                for _, msg in ipairs(pipe) do
+                    if msg[3] == "CHANNEL" or msg[2] == "CHANNEL" then return true end
+                end
+                pipe, n = pipe.next, n + 1
+                if pipe == start or n > 100 then break end
+            end
+        end
+    end
+    return false
+end
+
 function Comm:KeepChannelsLast()
     local swap = C_ChatInfo and C_ChatInfo.SwapChatChannelsByChannelIndex
     if not swap or orderPending or swaps >= SWAPS_MAX then return end
@@ -463,7 +485,7 @@ function Comm:KeepChannelsLast()
     for k = 1, #list - 1 do
         local a, b = list[k], list[k + 1]
         if a.mine and not b.mine then
-            if Comm:Pending() then
+            if ChannelMessagesWaiting() then
                 drainTries = drainTries + 1
                 orderPending = true
                 C_Timer.After(drainTries <= DRAIN_TRIES and DRAIN_EVERY or DRAIN_LATER,
@@ -475,27 +497,31 @@ function Comm:KeepChannelsLast()
             moving = true
             swaps = swaps + 1
             -- Each channel keeps its chat colour: the colours belong to the numbers, so they
-            -- swap too. With ChangeChatColor, whose event the chat windows apply themselves;
-            -- never written into ChatTypeInfo here (the game's swap does, from its own code: run
-            -- by La Taverne, it would taint the game's handling of these channels' lines).
+            -- swap too, once the game shows the swap done. With ChangeChatColor, whose event the
+            -- chat windows apply themselves; never written into ChatTypeInfo here (the game's
+            -- swap does, from its own code: run by La Taverne, it would taint the game's handling
+            -- of these channels' lines).
             local ta, tb = "CHANNEL" .. a.id, "CHANNEL" .. b.id
             local ia, ib = ChatTypeInfo and ChatTypeInfo[ta], ChatTypeInfo and ChatTypeInfo[tb]
-            if ChangeChatColor and ia and ib and (ia.r ~= ib.r or ia.g ~= ib.g or ia.b ~= ib.b) then
-                local ar, ag, ab, br, bg, bb = ia.r, ia.g, ia.b, ib.r, ib.g, ib.b
-                pcall(ChangeChatColor, ta, br, bg, bb)
-                pcall(ChangeChatColor, tb, ar, ag, ab)
-            end
+            local colours = ChangeChatColor and ia and ib and (ia.r ~= ib.r or ia.g ~= ib.g or ia.b ~= ib.b)
+                and { ia.r, ia.g, ia.b, ib.r, ib.g, ib.b } or nil
             self:LogNote(format("channel order: %s /%d moved after %s (now /%d)", a.name, a.id, b.name, b.id))
             -- (the game applies it a moment later: look again then for the next one)
             orderPending = true
             C_Timer.After(1, function()
                 orderPending, moving = false, false
+                local ok, now = pcall(GetChannelName, a.name)
+                if colours and ok and now == b.id then
+                    pcall(ChangeChatColor, ta, colours[4], colours[5], colours[6])
+                    pcall(ChangeChatColor, tb, colours[1], colours[2], colours[3])
+                end
                 FlushQueue()
                 Comm:KeepChannelsLast()
             end)
             return
         end
     end
+    drainTries = 0 -- (all in order)
 end
 
 -- The game joined or changed a channel (General and Trade come back after a loading screen):

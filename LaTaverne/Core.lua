@@ -762,11 +762,11 @@ SlashCmdList.LATAVERNE = function(msg)
         ns.Print("/taverne roster - guild roster, notes and roster history, as text to copy")
         ns.Print("/taverne debug - everything useful about a problem, in one text to copy and send")
         ns.Print("/taverne clearcache - forget remembered players (vouching, guild rosters), then reload")
-        ns.Print("/taverne demo - example players and groups, for screenshots (nothing is sent; /reload to leave)")
         -- Testing and diagnostics: listed only in test mode (they still work outside it).
         if ns.db and ns.db.dev and ns.db.dev.sandbox then
             ns.Print("Test mode:")
             ns.Print("/taverne dev - test mode (sandbox) status and settings")
+            ns.Print("/taverne demo - example players and groups, for screenshots (nothing is sent; /reload to leave)")
             ns.Print("/taverne g <text> - fake guild chat")
             ns.Print("/taverne ally - allied guilds: what was read from the guild info")
             ns.Print("/taverne map - positions on the map: what's shared and shown")

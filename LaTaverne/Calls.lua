@@ -63,7 +63,6 @@ end
 
 local lastSent = -math.huge -- (GetTime) my call last sent
 local endAgain = nil -- { id, tries }: my ended call's CALL_END, sent again (Stop)
-local lastStart = -math.huge -- (GetTime) my last new call
 
 function Calls:Mine()
     local c = ns.db and Store().call
@@ -95,13 +94,14 @@ function Calls:Start(kindKey)
     if not ns.Guild:InGuild() then return false, L["Zone calls need a guild."] end
     local zone = ns.MyZone()
     if not zone or not ns.AllyMap.Here() then return false, L["You can only call from outside, in a zone."] end
-    local wait = WAIT - (GetTime() - lastStart)
+    -- (saved: a reload doesn't skip the wait)
+    local wait = WAIT - (GetServerTime() - (Store().lastStart or 0))
     if wait > 0 then return false, format(L["Wait %d s before a new call."], math.ceil(wait)) end
     local now = GetServerTime()
     local s = Store()
     s.callId = ((s.callId or 0) % 100000) + 1
     s.call = { kind = k.key, zone = zone, id = s.callId, start = now, ends = now + k.last }
-    lastStart = GetTime()
+    s.lastStart = now
     endAgain = nil -- (the new call replaces the old one on the others' maps)
     Send(s.call)
     ns.Print(format(L["Your zone call is on in %s: %s. Players in this zone are told, and your guild and the allied guilds see it on their map."],
@@ -184,14 +184,16 @@ local function CallLink(key)
     return "|Haddon:LaTaverne:call:" .. key .. "|h|cff71d5ff[" .. L["Map"] .. "]|r|h"
 end
 
+-- Returns whether it was told (not quiet, in that zone): if not, the call's next send tells it.
 local function Notice(e)
-    if ns.db.zoneCalls == false or ns.Quiet() then return end
-    if e.zone ~= ns.MyZone() then return end
+    if ns.db.zoneCalls == false or ns.Quiet() then return false end
+    if e.zone ~= ns.MyZone() then return false end
     local k = byKey[e.kind]
     local who = e.name .. (e.tag and (" [" .. e.tag .. "]") or "")
     ns.Print(format(L["Zone call in %s: %s %s by %s"], ns.ZoneLabel(e.zone) or "?", IconText(k), k.text, who)
         .. " " .. CallLink(e.key))
     ns.Sound("group")
+    return true
 end
 
 local function OnCall(sender, p, isSelf, scope)
@@ -212,8 +214,12 @@ local function OnCall(sender, p, isSelf, scope)
         start = now - p.age, ends = now + p.left, heard = now,
     }
     live[key] = e
-    -- (the same call sent again: no second notice)
-    if not (old and old.id == e.id and old.kind == e.kind) then Notice(e) end
+    -- (the same call sent again: no second notice, once told)
+    if old and old.id == e.id and old.kind == e.kind and old.told then
+        e.told = true
+    else
+        e.told = Notice(e)
+    end
     Calls.Refresh()
 end
 
@@ -607,6 +613,8 @@ local BUTTON = 31
 
 function Calls:UpdateMapButton()
     if mapButton then mapButton:SetShown(ns.Guild:InGuild() and true or false) end
+    -- (Flash my group's place follows: right of this button, or in the corner)
+    if ns.AllyMap and ns.AllyMap.UpdateFlashButton then ns.AllyMap:UpdateFlashButton() end
 end
 
 local function MakeMapButton()
@@ -670,6 +678,7 @@ function Calls:OnLogin()
     -- The calls move with their players' dots, while the map is open.
     C_Timer.NewTicker(2, Calls.Refresh)
     ns.On("ZONE_CHANGED_NEW_AREA", function() C_Timer.After(1, CheckMine) end)
+    ns.On("PLAYER_GUILD_UPDATE", function() Calls:UpdateMapButton() end) -- (joined or left a guild)
 end
 
 -- /taverne call: the window; /taverne call cancel: end mine.

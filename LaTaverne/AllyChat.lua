@@ -497,7 +497,9 @@ local function Cut(text)
         local before = text:sub(1, last - 1)
         text = before:gsub("|c%x%x%x%x%x%x%x%x$", ""):gsub("|cn[^:|]*:$", "")
     end
-    return (text:gsub("|c%x*$", ""):gsub("|$", ""))
+    -- (and no half code: a colour, a texture, an atlas)
+    text = text:gsub("|c%x*$", ""):gsub("|cn[^|]*$", ""):gsub("|T[^|]*$", ""):gsub("|A[^|]*$", "")
+    return (text:gsub("|$", ""))
 end
 
 local function Receive(author, payload, tag, relayed)
