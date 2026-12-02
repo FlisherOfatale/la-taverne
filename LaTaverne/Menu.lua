@@ -69,14 +69,19 @@ local function Choose(item, row)
         if row then row.check:SetShown(Checked(row.item)) end
         return
     end
+    -- A button: its action first, the menu closed after. Some of the game's actions only run from
+    -- a click (the game's /who): with the menu hidden first, the game refuses them. Closed only if
+    -- the action didn't open another menu in this one's place.
+    if item.kind ~= "radio" then
+        local owner = menu.owner
+        if item.onClick then item.onClick() end
+        if menu.owner == owner then Close() end
+        return
+    end
     local dropdown = menu.dropdown
     Close()
-    if item.kind == "radio" then
-        if item.setSelected then item.setSelected() end
-        if dropdown then dropdown:GenerateMenu() end
-    elseif item.onClick then
-        item.onClick()
-    end
+    if item.setSelected then item.setSelected() end
+    if dropdown then dropdown:GenerateMenu() end
 end
 
 local function NewRow()

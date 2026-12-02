@@ -99,14 +99,15 @@ passed: see "Done").
       with one chat line saying why, and a hidden-message count on their Alliance page row.
 - [ ] Vouching: auto-invite in "Right away" mode: an allied player not checked yet (or disputed)
       is queued for a click, not invited.
-- [ ] Alliance page, /who of a guild: an allied guild with fewer than half its online players
-      confirmed (after `/taverne clearcache`, for example) shows "Check with /who" on its header.
-      One click: a chat line "/who: N members of ... online, checked", the game's Who window stays
-      closed, and its players turn green. A second click right after: greyed while the first runs,
-      then "No answer..." if the game refuses it. Your own `/who` still prints in the chat after.
-- [ ] Alliance page, right-click on a player: an allied player gets "Check with /who" (one chat
-      line: in which guild, not online, or no guild), Whisper and Invite to a group; a player of
-      your guild, Whisper and Invite only. The relayed players (without La Taverne) the same.
+- [ ] Alliance page, /who of a relay: another guild's relay "(not checked yet)" (after
+      `/taverne clearcache`, for example) has a "/who" button on its row. One click: a chat line
+      "/who: ... is in ...", the game's Who window stays closed, the mark goes and the button with
+      it. A second click right after (another unchecked relay): greyed while the first runs, then
+      "No answer..." if the game refuses it. Your own `/who` still prints in the chat after.
+- [ ] Alliance page, right-click on a player: an allied player not confirmed yet gets "Check
+      with /who" (one chat line: in which guild, not online, or no guild), Whisper and Invite to
+      a group; a confirmed one or a player of your guild, Whisper and Invite only. The relayed
+      players (without La Taverne) the same.
 - [ ] Recruiting across two guilds (PC A in one guild, PC B in an allied one): B looks for a
       recruiter of A's guild; A ticks Available to recruit: B gets the popup ("... is recruiting
       for ... [TAG] now"), Whisper opens the chat on A. A sees B in its list (no popup), with

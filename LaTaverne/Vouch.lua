@@ -938,9 +938,9 @@ end
 -- The game's /who: a player's guild straight from the server, first-hand like a sighting. The
 -- game runs it only right after a click (or a typed command), never from a timer: each lookup is
 -- one click on the Alliance page. One at a time. Every result goes into the ledger with the guild
--- the game shows (a guild's lookup: its members online, up to the game's limit).
+-- the game shows.
 local WHO_WAIT = 5 -- seconds for the results; none by then: the game refused it (too soon after another)
-local whoPending   -- { key (a player's lookup) or guild (a guild's), name, timer }
+local whoPending   -- { key, name, timer }
 local whoFrame
 
 local function WhoToUi(on)
@@ -962,9 +962,9 @@ local function OnWhoList()
     local q = whoPending
     if not q then return end
     local api = C_FriendList
-    local shown, total = 0, 0
-    if api and api.GetNumWhoResults then shown, total = api.GetNumWhoResults() end
-    local me, found, inGuild = ns.FullName("player"), nil, 0
+    local shown = 0
+    if api and api.GetNumWhoResults then shown = api.GetNumWhoResults() end
+    local me, found = ns.FullName("player"), nil
     for i = 1, tonumber(shown) or 0 do
         local info = api.GetWhoInfo and api.GetWhoInfo(i)
         local name = type(info) == "table" and info.fullName or nil
@@ -972,20 +972,13 @@ local function OnWhoList()
         if type(name) == "string" and name ~= "" and not IsSecret(name) and not IsSecret(guild) then
             local key = ns.NameKey(name)
             if key == q.key then found = { name = name, guild = guild } end
-            if q.guild and SameGuild(guild, q.guild) then inGuild = inGuild + 1 end
             if type(guild) == "string" and guild ~= "" then
                 Write(key, name, guild, "who", me, 1, 0)
                 if players[key] then Recheck(players[key]) end
             end
         end
     end
-    if q.guild then
-        local text = format(L["/who: %d members of %s online, checked."], inGuild, TagOf(q.guild))
-        if (tonumber(total) or 0) > (tonumber(shown) or 0) then
-            text = text .. " " .. L["The game shows only part of them: check again later for the others."]
-        end
-        WhoDone(text)
-    elseif not found then
+    if not found then
         WhoDone(format(L["/who: %s isn't online, or the name doesn't match."], q.name))
     elseif type(found.guild) ~= "string" or found.guild == "" then
         WhoDone(format(L["/who: %s isn't in a guild."], found.name))
@@ -1030,12 +1023,6 @@ end
 function Vouch:WhoPlayer(name)
     if type(name) ~= "string" or name == "" then return false end
     return WhoSend('n-"' .. name .. '"', { key = ns.NameKey(name), name = name })
-end
-
--- Look a guild's members online up (from a click). Returns true when sent.
-function Vouch:WhoGuild(guild)
-    if type(guild) ~= "string" or guild == "" then return false end
-    return WhoSend('g-"' .. guild .. '"', { guild = guild, name = guild })
 end
 
 function Vouch:Forget()
