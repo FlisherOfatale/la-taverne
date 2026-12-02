@@ -5134,6 +5134,14 @@ local function BuildOptionsPanel()
     announces:SetPoint("TOPLEFT", 12, rowY + 2)
     WithTooltip(announces, { L["Show group announcements from leaders"],
         L["A chat line when a group leader clicks Announce in chat, with a link to the group. Not affected by the new groups setting above."] })
+    -- Zone calls (Calls.lua): a chat line for the ones made in my zone.
+    rowY = Row()
+    local zoneCalls = NewCheckbox(c, L["Zone calls in my zone"], function(self)
+        ns.db.zoneCalls = self:GetChecked() and true or false
+    end)
+    zoneCalls:SetPoint("TOPLEFT", 12, rowY + 2)
+    WithTooltip(zoneCalls, { L["Zone calls in my zone"],
+        L["A chat line when a guild member or an ally calls for help in the zone you're in (hard quest, under attack, campfire, quest partner), with the new groups sound if it's on. The calls always show on the map."] })
     rowY = Row()
     local requestSound = NewCheckbox(c, L["A sound when someone asks to join my group"], function(self)
         ns.db.requestSound = self:GetChecked() and true or false
@@ -5333,6 +5341,7 @@ local function BuildOptionsPanel()
         lynxCheck:SetChecked(ns.db.lynx ~= false)
         alertSound:SetChecked(ns.db.alertSound == true)
         announces:SetChecked(ns.db.showAnnounces ~= false)
+        zoneCalls:SetChecked(ns.db.zoneCalls ~= false)
         inviteCard:SetChecked(ns.db.inviteCard ~= false)
         inviteSound:SetChecked(ns.db.inviteSound ~= false)
         requestSound:SetChecked(ns.db.requestSound ~= false)
@@ -6035,7 +6044,7 @@ function UI:OnLogin()
     ns.On("GROUP_ROSTER_UPDATE", function() UI:Refresh() end)
     -- Keep "3 min ago" texts current while the window is open.
     C_Timer.NewTicker(30, function() UI:Refresh() end)
-    -- Our chat links: |Haddon:LaTaverne:group:<id>|h. Recent UIs hand "addon" links to
+    -- Our chat links: |Haddon:LaTaverne:group:<id>|h (also call:<name key>, a zone call's [Map]). Recent UIs hand "addon" links to
     -- EventRegistry, others only to SetItemRef: listen to both, and handle a click only once
     -- (the same link again within half a second is that same click).
     local lastLink, lastTime
@@ -6049,6 +6058,8 @@ function UI:OnLogin()
             UI:ShowGroup(data)
         elseif kind == "autoinvite" then
             UI:ShowAutoInvite()
+        elseif kind == "call" then
+            if ns.Calls then ns.Calls:ShowOnMap(data) end
         elseif kind == "avail" then
             local ok, err = ns.Players:Start()
             if not ok and err then ns.Print(err) end

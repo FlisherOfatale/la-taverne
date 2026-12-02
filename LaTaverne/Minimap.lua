@@ -79,6 +79,10 @@ local function QuickMenu(owner)
                 root:CreateCheckbox(L["Map: allied guilds"], function() return ns.db.allyMap.showAllies end,
                     function() ns.AllyMap:SetShow("ally", not ns.db.allyMap.showAllies) end)
             end
+            -- A zone call (Calls.lua): its window; in green while mine is on.
+            if ns.Calls then
+                root:CreateButton(ns.Calls:Mine() and On(L["Zone call"]) or L["Zone call..."], function() ns.Calls:OpenForm() end)
+            end
             Divider(root)
         end
         -- Professions: its page (its settings are there).

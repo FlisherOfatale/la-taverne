@@ -17,8 +17,8 @@ ignore = {
 globals = {
     "LaTaverneDB",
     "SLASH_LATAVERNE1", "SlashCmdList",
-    "BINDING_HEADER_LATAVERNE", "BINDING_NAME_LATAVERNE_TOGGLE", "BINDING_NAME_LATAVERNE_WAITING",
-    "LaTaverne_Toggle", "LaTaverne_ShowWaiting",
+    "BINDING_HEADER_LATAVERNE", "BINDING_NAME_LATAVERNE_TOGGLE", "BINDING_NAME_LATAVERNE_WAITING", "BINDING_NAME_LATAVERNE_CALL",
+    "LaTaverne_Toggle", "LaTaverne_ShowWaiting", "LaTaverne_ZoneCall",
     "WorldMapFrame", -- its pinPools gets our pool
 }
 
@@ -28,6 +28,7 @@ read_globals = {
     "format", "date", "time", "strsplit", "strtrim", "tinsert", "tremove", "wipe",
     "debugstack", "geterrorhandler", "seterrorhandler", "hooksecurefunc", "issecretvalue", "issecrettable",
     "CopyTable", "Mixin", "CreateFromMixins", "RunNextFrame",
+    "OpenWorldMap", -- (Blizzard_WorldMap: the map on a zone; zone calls)
 
     -- Namespaces
     "C_AddOns", "C_BattleNet", "C_ChatInfo", "C_ClassColor", "C_Club", "C_EventUtils",
