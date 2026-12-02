@@ -5,9 +5,9 @@ local ADDON, ns = ...
 -- handled (Comm), the buttons do nothing, and the real data (saved or not) is never touched:
 -- the window just asks these made-up answers instead. For the session: a /reload ends it.
 -- Every page shows made-up data only (groups, activities, availability, the alliance and its
--- relays, recruiting, professions answers, auto-invite, the setup, the map's dots): only my own
--- character, guild name and the game's own things (my party, the guild's ranks) are real. The
--- Guild relay tab hides (a diagnostic page). Works with or without test mode (the test badge and
+-- relays, recruiting, professions answers, auto-invite, the setup, the map's dots and zone
+-- calls): only my own character, guild name and the game's own things (my party, the guild's
+-- ranks) are real. The Guild relay tab hides (a diagnostic page). Works with or without test mode (the test badge and
 -- the Debug tab hide while it's on).
 
 local Demo = ns.NewModule("Demo")
@@ -288,12 +288,23 @@ local function Build()
         for i, u in ipairs(allyUsers) do if u.online and i % 2 == 1 then Dot(u, "ally") end end
     end
 
+    -- Zone calls: one of each kind, on some of the dots (in my zone).
+    local calls = {}
+    local kinds = { { "HELP", 240, 360 }, { "FIRE", 60, 120 }, { "PARTNER", 420, 180 }, { "PVP", 30, 150 } }
+    for i, kind in ipairs(kinds) do
+        local d = dots[i * 2 - 1]
+        if d then
+            calls[#calls + 1] = { key = d.key, name = d.name, scope = d.scope, guild = d.guild, tag = d.tag,
+                kind = kind[1], zone = d.m, id = i, m = d.m, x = d.x, y = d.y, age = kind[2], left = kind[3] }
+        end
+    end
+
     local myGuild = ns.Guild:GetName()
     if not myGuild or myGuild == "" then myGuild = "La Taverne" end
     return {
         mine = mine, invitation = invitation, others = others, available = available,
         guildUsers = guildUsers, allyUsers = allyUsers, onlineOthers = onlineOthers, queue = queue, recent = recent,
-        relayed = relayed, candidates = candidates, recruiters = recruiters, dots = dots,
+        relayed = relayed, candidates = candidates, recruiters = recruiters, dots = dots, calls = calls,
         relays = { guild = guildRelay, ally = allyRelay },
         myGuild = myGuild, myTag = ns.Alliance:GetTag(myGuild) or "TAV", started = now,
     }
@@ -517,6 +528,15 @@ local function PatchAll()
 
     -- The map: the made-up players' dots instead of the real ones.
     if ns.AllyMap and ns.AllyMap.DemoDots then ns.AllyMap:DemoDots(data.dots) end
+
+    -- Zone calls: the made-up ones on the map (and one chat line); mine can't start.
+    local Cl = ns.Calls
+    if Cl then
+        Patch(Cl, "Mine", function() return nil end)
+        Patch(Cl, "Start", function() return false, L["Demo mode: the buttons do nothing."] end)
+        Patch(Cl, "Stop", Nothing)
+        if Cl.DemoCalls then Cl:DemoCalls(data.calls) end
+    end
 
     -- Test mode's badge and Debug tab hide (and the real guild's name shows).
     Patch(ns.Guild, "IsSandbox", function() return false end)

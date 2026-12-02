@@ -122,6 +122,7 @@ end
 
 -- Every CHECK: my call's time up, the zone left, or time to send it again.
 local function CheckMine()
+    if ns.demo then return end -- (demo mode, Demo.lua: my real call is left alone until the reload)
     local s = ns.db and Store()
     local c = s and s.call
     if not c then return end
@@ -219,12 +220,30 @@ ns.Comm:OnAlly("CALL_END", OnCallEnd)
 local function Prune()
     local now, gone = GetTime(), false
     for key, e in pairs(live) do
-        if now >= e.ends or now - e.heard > GRACE then
+        if e.demo then
+            -- (demo mode: as old and as long to go as when it started, for screenshots any time)
+            e.start, e.ends, e.heard = now - e.age, now + e.left, now
+        elseif now >= e.ends or now - e.heard > GRACE then
             live[key] = nil
             gone = true
         end
     end
     if gone then Calls.Refresh() end
+end
+
+-- Demo mode (Demo.lua): these made-up calls instead of everyone's, for the session (nothing real
+-- comes in meanwhile: Comm drops it), and the chat line of the first one. Each entry: key, name,
+-- scope, guild, tag, kind, zone, id, m, x, y, and age, left (seconds).
+function Calls:DemoCalls(list)
+    wipe(live)
+    local now = GetTime()
+    for _, e in ipairs(list) do
+        e.demo = true
+        e.start, e.ends, e.heard = now - e.age, now + e.left, now
+        live[e.key] = e
+    end
+    if list[1] then Notice(list[1]) end
+    Calls.Refresh()
 end
 
 -- The calls to show: the others' (my map's show switches) and mine.
