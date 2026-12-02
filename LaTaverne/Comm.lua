@@ -587,6 +587,11 @@ local function Probe(ch)
         ch.probing = false
         return
     end
+    -- (a channel being moved, KeepChannelsLast: its number may change under us; once it's done)
+    if moving then
+        C_Timer.After(1, function() Probe(ch) end)
+        return
+    end
     local id = ChannelId(ch)
     if id then
         local result = ch.role == "watch" or C_ChatInfo.SendAddonMessage(PROBE_PREFIX, "p", "CHANNEL", id)

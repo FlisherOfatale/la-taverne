@@ -558,11 +558,18 @@ function Demo:Start()
         ns.Print(L["Demo mode: first remove your group, leave the one you joined, stop your availability, auto-invite and zone call."])
         return
     end
-    ns.demo = true
     local realSandbox = ns.Guild.IsSandbox
     ns.Guild.IsSandbox = function() return false end -- (the real guild's name, in Build)
-    data = Build()
+    local ok, built = pcall(Build)
     ns.Guild.IsSandbox = realSandbox
+    if not ok or type(built) ~= "table" then
+        ns.Print(format(L["Demo mode couldn't start: %s"], tostring(built)))
+        return
+    end
+    data = built
+    -- My relay jobs: handed over while messages still go out (nothing goes out from now on).
+    if ns.Relay and ns.Relay.HandOver then ns.Relay:HandOver() end
+    ns.demo = true
     PatchAll()
     ns.Print(L["Demo mode: La Taverne shows made-up players and groups, for screenshots. Nothing is sent, the buttons do nothing. Type /reload to leave it."])
     if ns.UI then

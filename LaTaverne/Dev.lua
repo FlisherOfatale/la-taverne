@@ -38,6 +38,9 @@ local function EndForSwitch()
     ns.Players:Stop()
     ns.Invites:Stop()
     if ns.AllyMap.StopSharing then ns.AllyMap:StopSharing() end
+    if ns.Calls then ns.Calls:Stop() end
+    -- (my relay jobs: handed over now, not lost when the channels are left)
+    if ns.Relay and ns.Relay.HandOver then ns.Relay:HandOver() end
 end
 
 -- Two steps. The game only lets a reload come from the player's click (ReloadUI is protected),

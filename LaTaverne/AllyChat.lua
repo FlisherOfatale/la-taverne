@@ -156,7 +156,12 @@ end
 
 -- The game's guild line: "[Guild] [Name]: text", with the timestamp when that setting is on.
 local function TimeStampNow()
-    local fmt = ChatFrameUtil and ChatFrameUtil.GetTimestampFormat and ChatFrameUtil.GetTimestampFormat()
+    local fmt
+    if ChatFrameUtil and ChatFrameUtil.GetTimestampFormat then
+        fmt = ChatFrameUtil.GetTimestampFormat()
+    else
+        fmt = (GetChatTimestampFormat and GetChatTimestampFormat()) or CHAT_TIMESTAMP_FORMAT
+    end
     if type(fmt) ~= "string" or fmt == "" then return "" end
     local better = (TimeUtil and TimeUtil.BetterDate) or BetterDate
     local ok, text = pcall(better or date, fmt, time())
@@ -185,14 +190,13 @@ end
 -- Other addons' chat filters (spam filters, links, highlights) see the line as a guild line
 -- first: discarded (nil) or changed, as for a real one. The game's own way to run them, built
 -- for addons (ChatFrameFilters.lua: each runs apart, nothing of the game's is written).
--- lineID: one of ours, negative (never a real line's: some filters remember lines by it).
-local lineSerial = 0
-local function Filtered(frame, author, guid, text)
+-- lineID: one of ours per line, the same in every window as the game's (some filters remember a
+-- line's verdict by it), negative (never a real line's).
+local function Filtered(frame, author, guid, text, lineID)
     local process = ChatFrameUtil and ChatFrameUtil.ProcessMessageEventFilters
     if not process then return text end
-    lineSerial = lineSerial + 1
     local ok, discard, out = pcall(process, frame, "CHAT_MSG_GUILD", text, author, "", "", author, "", 0, 0, "",
-        0, -lineSerial, guid or "", 0, false, false, false, false)
+        0, lineID, guid or "", 0, false, false, false, false)
     if not ok then return text end
     if discard then return nil end
     return (type(out) == "string" and not IsSecret(out)) and out or text
@@ -243,7 +247,7 @@ local function HandOver(frame, call, author, guid, text, tagText)
 end
 
 -- Show one guild line in one chat window. viaEvent: Chattynator's frame.
-local function ShowInFrame(frame, author, class, guid, text, tagText, viaEvent)
+local function ShowInFrame(frame, author, class, guid, text, tagText, viaEvent, lineID)
     -- (once a handler wrote it, an error after that must not write it a second time)
     if viaEvent then
         if HandOver(frame, function(...) return frame:OnEvent(...) end, author, guid, text, tagText) then return end
@@ -255,7 +259,7 @@ local function ShowInFrame(frame, author, class, guid, text, tagText, viaEvent)
             return
         end
     end
-    local shown = Filtered(frame, author, guid, text)
+    local shown = Filtered(frame, author, guid, text, lineID)
     if not shown then
         AllyChat.stats.filtered = AllyChat.stats.filtered + 1
         return
@@ -268,6 +272,7 @@ local function ShowInFrame(frame, author, class, guid, text, tagText, viaEvent)
     AllyChat.stats.own = AllyChat.stats.own + 1
 end
 
+local lineSerial = 0
 local function ShowInChat(author, class, guid, text, tag, relayed)
     local tagText = TagText(tag, relayed)
     local monitor = ChattynatorMonitor()
@@ -276,8 +281,9 @@ local function ShowInChat(author, class, guid, text, tag, relayed)
         ShowInFrame(monitor, author, class, guid, text, tagText, true)
         return
     end
+    lineSerial = lineSerial + 1
     for _, frame in ipairs(GuildFrames()) do
-        ShowInFrame(frame, author, class, guid, text, tagText)
+        ShowInFrame(frame, author, class, guid, text, tagText, false, -lineSerial)
     end
 end
 
@@ -468,14 +474,26 @@ local TEXT_MAX = 2000
 -- Cut to TEXT_MAX, without leaving half a letter (UTF-8) or half a link at the end (SafeText
 -- would show a half link's codes as text).
 local function Cut(text)
-    text = text:sub(1, TEXT_MAX):gsub("[\192-\255][\128-\191]*$", "")
+    text = text:sub(1, TEXT_MAX)
+    -- (the last letter: kept when whole, its bytes all there)
+    for i = #text, math.max(1, #text - 3), -1 do
+        local b = text:byte(i)
+        if b < 128 then break end
+        if b >= 192 then
+            local need = (b >= 240 and 4) or (b >= 224 and 3) or 2
+            if #text - i + 1 < need then text = text:sub(1, i - 1) end
+            break
+        end
+    end
     local last, from = nil, 1
     while true do
         local at = text:find("|H", from, true)
         if not at then break end
         last, from = at, at + 2
     end
-    if last and not text:find("^|H[^|]*|h[^|]*|h", last) then
+    -- (a whole link: its data, then its name up to the closing |h; the name may hold codes,
+    -- such as a crafted item's quality icon)
+    if last and not text:find("^|H[^|]*|h.-|h", last) then
         local before = text:sub(1, last - 1)
         text = before:gsub("|c%x%x%x%x%x%x%x%x$", ""):gsub("|cn[^:|]*:$", "")
     end

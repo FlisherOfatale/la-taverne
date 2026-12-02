@@ -21,7 +21,9 @@ local L = ns.L
 local RESEND = 60       -- seconds between two sends of my call while it's on
 local WAIT = 30         -- seconds between two calls of mine (a cancel doesn't reset it)
 local CHECK = 5         -- seconds between looks at my call (time up, zone left) and the others'
-local GRACE = 90        -- a call not heard again for this long is gone (its player went offline)
+-- A call not heard again for this long is gone (its player went offline). Well over RESEND: a
+-- resend can be late (a send queue, the game holding addon messages in an instance fight).
+local GRACE = 200
 local ICON = 22         -- the map icon's size
 local PIN = "LaTaverneZoneCallPin"
 
