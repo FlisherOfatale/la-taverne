@@ -722,9 +722,11 @@ function ns.BuildInvitesPanel()
 
     function p:Refresh()
         local s = ns.db.invites
+        -- (Through the module, not its locals: demo mode answers these.)
+        local queue, recent = Invites:GetQueue(), Invites:GetRecent()
         local queued = 0
         for _, entry in ipairs(queue) do if entry.status == "queued" then queued = queued + 1 end end
-        if active then
+        if Invites:IsActive() then
             toggle:SetText("|cff20ff20" .. format(L["Stop (%d min)"], Invites:MinutesLeft()) .. "|r")
         else
             toggle:SetText(L["Start"])

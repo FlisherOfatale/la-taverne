@@ -5485,6 +5485,7 @@ local function PageAllowed(page)
     if page == "autoinvite" or page == "autoinviteSettings" then return ns.Invites:IsAllowed() end
     -- Advanced mode with an alliance (the relay is for the allied guilds), or opened by
     -- /taverne relay (until another page is shown).
+    if page == "relay" and ns.demo then return false end -- (a diagnostic page: not in demo mode)
     if page == "relay" then return ((ns.db.advanced and ns.Alliance:IsActive()) or UI.relayAsked) and true or false end
     -- Recruiting: between the guilds of an alliance, or looking from outside it (Recruit.lua).
     if page == "recruiting" then return ns.Recruit:IsAvailable() and true or false end
