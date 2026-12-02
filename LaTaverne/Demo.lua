@@ -4,7 +4,11 @@ local _, ns = ...
 -- screenshots of La Taverne in use. Display only: nothing goes out and nothing that comes in is
 -- handled (Comm), the buttons do nothing, and the real data (saved or not) is never touched:
 -- the window just asks these made-up answers instead. For the session: a /reload ends it.
--- Works with or without test mode (the test badge and the Debug tab hide while it's on).
+-- Every page shows made-up data only (groups, activities, availability, the alliance and its
+-- relays, recruiting, professions answers, auto-invite, the setup, the map's dots): only my own
+-- character, guild name and the game's own things (my party, the guild's ranks) are real. The
+-- Guild relay tab hides (a diagnostic page). Works with or without test mode (the test badge and
+-- the Debug tab hide while it's on).
 
 local Demo = {}
 ns.Demo = Demo
@@ -26,8 +30,18 @@ local NAMES = {
     { "Elowen Castel", "MAGE" }, { "Roland Gerbault", "WARRIOR" }, { "Nina Courtois", "HUNTER" },
     { "Silas Darnel", "WARLOCK" }, { "Agathe Morin", "SHAMAN" }, { "Quentin Rosier", "PRIEST" },
     { "Basile Fournel", "WARRIOR" }, { "Celeste Aubry", "MAGE" }, { "Victor Lanoue", "HUNTER" },
+    { "Armand Clairmont", "PALADIN" }, { "Leonie Chastel", "DRUID" }, { "Odin Ravenel", "WARRIOR" },
+    { "Perrine Gautier", "PRIEST" }, { "Mathis Bellerose", "ROGUE" }, { "Zoe Lambert", "MAGE" },
+    { "Cyprien Valois", "WARLOCK" }, { "Romane Delorme", "HUNTER" }, { "Eliott Faure", "SHAMAN" },
+    { "Margaux Picard", "PRIEST" }, { "Tristan Larue", "WARRIOR" }, { "Faustine Renard", "DRUID" },
+    { "Gabin Moulin", "PALADIN" }, { "Heloise Garnier", "MAGE" }, { "Jules Barbier", "ROGUE" },
+    { "Ninon Lemaire", "WARLOCK" }, { "Octave Brunet", "HUNTER" }, { "Pauline Roussel", "SHAMAN" },
+    { "Remi Charpentier", "WARRIOR" }, { "Solene Marchal", "PRIEST" }, { "Theo Guerin", "MAGE" },
+    { "Ursule Perrot", "DRUID" }, { "Valentin Royer", "PALADIN" }, { "Yvette Dufour", "ROGUE" },
+    { "Axel Morvan", "HUNTER" }, { "Berenice Colin", "WARLOCK" },
 }
 local ALLY_GUILD, ALLY_TAG = "Les Veilleurs du Nord", "VEIL"
+local DEMO_KEY = "k7Rq2vXm9TbL4wNe" -- (made up: shown on the Setup page)
 
 local data       -- the made-up world, built when demo mode starts
 local patched = false
@@ -72,7 +86,7 @@ end
 
 local function Level(around)
     local level = UnitLevel("player") or 60
-    return math.max(1, math.min(level + (around or 0), GetMaxPlayerLevel and GetMaxPlayerLevel() or 60))
+    return math.max(1, math.min(level + (around or 0), 60))
 end
 
 -- One made-up world: my group (with requests), other groups (one an invitation, one in
@@ -144,6 +158,17 @@ local function Build()
         { { lead3, RoleFor(lead3.class) }, { Person(), "HEALER" }, { Person(), "DAMAGER" }, { Person(), "DAMAGER" } })
     local lead4 = Person(ALLY_TAG)
     Add(Listing(lead4, dungeons[5] or dungeons[1], 1, ""), { { lead4, RoleFor(lead4.class) } })
+    -- Activities: quests in my zone, a world boss (any zone: the "In my zone" filter keeps it).
+    local zone = ns.MyZone()
+    local lead6 = Person()
+    Add(Listing(lead6, "QUEST", 3, Note("Demo: elite quests, then the next zone"),
+        { title = Note("Demo: elite quest chain"), zone = zone, size = 3, composition = ns.Groups:ValidComposition(3) }),
+        { { lead6, RoleFor(lead6.class) }, { Person(), "HEALER" } })
+    local lead7 = Person(ALLY_TAG)
+    Add(Listing(lead7, "WORLDBOSS", 8, "", { title = Note("Demo: world boss, everyone welcome"), size = 40,
+        composition = ns.Groups:ValidComposition(40) }),
+        { { lead7, "TANK" }, { Person(ALLY_TAG), "TANK" }, { Person(), "HEALER" }, { Person(ALLY_TAG), "HEALER" },
+          { Person(), "DAMAGER" }, { Person(), "DAMAGER" }, { Person(ALLY_TAG), "DAMAGER" } })
     -- In progress (complete).
     local lead5 = Person()
     Add(Listing(lead5, dungeons[6] or dungeons[1], 35, "", { started = true }),
@@ -176,7 +201,7 @@ local function Build()
             inUse[p.key] = true
             if p.tag then
                 allyUsers[#allyUsers + 1] = { name = p.name, guild = ALLY_GUILD, tag = ALLY_TAG, state = "confirmed",
-                    seen = now - #allyUsers * 60, online = true }
+                    by = me, class = p.class, level = Level(math.random(-3, 1)), seen = now - #allyUsers * 60, online = true }
             else
                 guildUsers[#guildUsers + 1] = { name = p.name, class = p.class, level = Level(math.random(-3, 1)),
                     seen = now - #guildUsers * 60, online = true }
@@ -187,7 +212,7 @@ local function Build()
         local p = Person(i == 3 and ALLY_TAG or nil)
         if p.tag then
             allyUsers[#allyUsers + 1] = { name = p.name, guild = ALLY_GUILD, tag = ALLY_TAG, state = "confirmed",
-                seen = now - 3 * 3600, online = false }
+                by = me, class = p.class, level = Level(-4), seen = now - 3 * 3600, online = false }
         else
             guildUsers[#guildUsers + 1] = { name = p.name, class = p.class, level = Level(math.random(-8, 0)),
                 seen = now - i * 5400, online = false }
@@ -215,11 +240,62 @@ local function Build()
         recent[#recent + 1] = { name = p.name, result = result, time = now - i * 90 }
     end
 
+    -- Allied members without La Taverne, passed on by their relay (Alliance page).
+    local relayed = {}
+    for i = 1, 4 do
+        local p = Person(ALLY_TAG)
+        relayed[#relayed + 1] = { name = p.name, guild = ALLY_GUILD, tag = ALLY_TAG, state = "confirmed", source = "relay",
+            seen = now - i * 120, t = now - i * 120, online = i <= 3, relayed = true }
+    end
+
+    -- Recruiting: two allied players looking for a recruiter of my guild, and the allied
+    -- guild's recruiters.
+    local candidates, recruiters = {}, {}
+    local wishes = { Note("Demo: looking for a guild that raids on weekends"), Note("Demo: my friends are in your guild") }
+    for i = 1, 2 do
+        local p = Person(ALLY_TAG)
+        candidates[#candidates + 1] = { key = p.key, name = p.name, guild = ALLY_GUILD, tag = ALLY_TAG, class = p.class,
+            level = Level(math.random(-6, 0)), note = wishes[i], scope = "ally", seen = now - i * 300 }
+    end
+    for i = 1, 2 do
+        local p = Person(ALLY_TAG)
+        recruiters[#recruiters + 1] = { key = p.key, name = p.name, guild = ALLY_GUILD, tag = ALLY_TAG, class = p.class,
+            level = Level(0), seen = now - i * 60 }
+    end
+
+    -- The relay of each guild (both jobs): one of its players online.
+    local function Online(list, skip)
+        for i, u in ipairs(list) do if u.online and i > (skip or 0) then return u.name end end
+        return nil
+    end
+    local guildRelay, allyRelay = Online(guildUsers, 1), Online(allyUsers)
+    for _, r in ipairs(relayed) do r.by = allyRelay end
+
+    -- Map dots: some of the online players, in my zone (none in an instance).
+    local dots = {}
+    local dotZone = ns.MyZone()
+    if dotZone then
+        local spots = { { 0.42, 0.38 }, { 0.47, 0.40 }, { 0.55, 0.52 }, { 0.31, 0.61 }, { 0.62, 0.30 }, { 0.68, 0.66 },
+            { 0.25, 0.35 }, { 0.50, 0.72 }, { 0.38, 0.48 }, { 0.73, 0.45 } }
+        local n = 0
+        local function Dot(u, scope)
+            n = n + 1
+            local spot = spots[n]
+            if not spot then return end
+            dots[#dots + 1] = { key = ns.NameKey(u.name), name = u.name, scope = scope, m = dotZone, x = spot[1], y = spot[2],
+                c = u.class, l = u.level, guild = scope == "ally" and ALLY_GUILD or nil, tag = scope == "ally" and ALLY_TAG or nil }
+        end
+        for i, u in ipairs(guildUsers) do if u.online and i % 2 == 0 then Dot(u, "guild") end end
+        for i, u in ipairs(allyUsers) do if u.online and i % 2 == 1 then Dot(u, "ally") end end
+    end
+
     local myGuild = ns.Guild:GetName()
     if not myGuild or myGuild == "" then myGuild = "La Taverne" end
     return {
         mine = mine, invitation = invitation, others = others, available = available,
         guildUsers = guildUsers, allyUsers = allyUsers, onlineOthers = onlineOthers, queue = queue, recent = recent,
+        relayed = relayed, candidates = candidates, recruiters = recruiters, dots = dots,
+        relays = { guild = guildRelay, ally = allyRelay },
         myGuild = myGuild, myTag = ns.Alliance:GetTag(myGuild) or "TAV", started = now,
     }
 end
@@ -346,6 +422,102 @@ local function PatchAll()
         return "|TInterface\\RaidFrame\\ReadyCheck-Ready:14:14|t |cff20ff20" .. L["ready"] .. "|r"
     end)
     Patch(C, "GetVersion", function() return ns.version end) -- everyone up to date
+
+    Patch(V, "GetRelayed", function() return data.relayed end)
+    Patch(V, "Mark", function() return "" end)
+    Patch(V, "Describe", function() return "" end)
+    Patch(V, "TierLine", function() return nil end)
+    Patch(ns.AllyChat, "CanTurnOff", function() return false end)
+
+    -- Setup (officers): the made-up alliance and key; Save does nothing.
+    Patch(A, "GetDraft", function()
+        return { guilds = { { name = data.myGuild, tag = data.myTag, mine = true }, { name = ALLY_GUILD, tag = ALLY_TAG } },
+            key = DEMO_KEY }
+    end)
+    Patch(A, "GetGuildsInOrder", function() return guilds end)
+    Patch(A, "GetKey", function() return DEMO_KEY end)
+    Patch(A, "GetAutoInvite", function() return nil end)
+    Patch(A, "GetRelayRule", function() return nil end)
+    Patch(A, "IsInfoKnown", function() return true end)
+    Patch(A, "RelayAllows", function() return true end)
+    Patch(A, "IsBorrowing", function() return false end)
+    Patch(A, "Save", function() return false, L["Demo mode: the buttons do nothing."] end)
+
+    -- Guild relay: each guild has one, I'm ready to relay.
+    local R = ns.Relay
+    local function Holder(guild)
+        if type(guild) ~= "string" then return nil end
+        if guild:lower() == ALLY_GUILD:lower() then return data.relays.ally end
+        if guild:lower() == data.myGuild:lower() then return data.relays.guild end
+        return nil
+    end
+    Patch(R, "GetStatus", function(_, guild)
+        local name = Holder(guild)
+        if not name then return nil end
+        return { name = name, tier = 0, since = data.started - 50 * 60, heard = Now(), sent = 84, maxq = 2 }
+    end)
+    Patch(R, "StatusText", function(self, guild, job)
+        local entry = self:GetStatus(guild, job)
+        if not entry then return "|cff808080" .. L["nobody"] .. "|r", nil end
+        return format("%s (%s)", entry.name, R.TierText(entry.tier)), entry
+    end)
+    Patch(R, "HasPlayersOnline", function() return true end)
+    Patch(R, "IsHolding", function() return false end)
+    Patch(R, "MyStateText", function() return format(L["Ready to relay (%s)"], R.TierText(1)) end)
+    Patch(R, "OthersLines", function()
+        return { format(L["Others in your guild who can relay right now: %d."], 3) }, true
+    end)
+    for _, name in ipairs({ "SetHelp", "AskToStop" }) do Patch(R, name, Nothing) end
+
+    -- Recruiting: I recruit for my guild (two candidates), the allied guild's recruiters.
+    local Rc = ns.Recruit
+    Patch(Rc, "CanRecruit", function() return true end)
+    Patch(Rc, "IsAvailable", function() return true end)
+    Patch(Rc, "CanRecruitHere", function() return true end)
+    Patch(Rc, "IsWatching", function() return false end)
+    Patch(Rc, "IsRecruiting", function() return true end)
+    Patch(Rc, "GetJoin", function() return nil end)
+    Patch(Rc, "JoinGuilds", function() return {} end)
+    Patch(Rc, "IsJoinSent", function() return false end)
+    Patch(Rc, "GetRecruiters", function() return data.recruiters end)
+    Patch(Rc, "CountRecruitersForMe", function() return 0 end)
+    Patch(Rc, "GetCandidates", function() return data.candidates end)
+    Patch(Rc, "CountCandidates", function() return #data.candidates end)
+    Patch(Rc, "Whisper", Nothing)
+    for _, name in ipairs({ "SetRecruiting", "SetJoin", "StopJoin", "Broadcast" }) do Patch(Rc, name, Nothing) end
+
+    -- Professions: a search gets made-up answers (guildmates and allies, one on an alt, one
+    -- available to help); sharing and helping on.
+    local Rp = ns.Recipes
+    local question
+    Patch(Rp, "GetQuestion", function() return question end)
+    Patch(Rp, "AskWait", function() return 0 end)
+    Patch(Rp, "Ask", function(_, id)
+        if not Rp:Get(id) then return false, "unknown" end
+        question = { q = 1, r = id, at = GetTime() - 40, answers = {}, order = {} }
+        local who = { data.guildUsers[1], data.allyUsers[2], data.guildUsers[4], data.allyUsers[1] }
+        for i, u in ipairs(who) do
+            if u then
+                local key = ns.NameKey(u.name)
+                local chars = { { name = u.name, alt = false } }
+                if i == 3 then chars = { { name = NAMES[#NAMES][1], alt = true } } end
+                question.answers[key] = { from = u.name, chars = chars, help = i == 2 or nil, after = i }
+                question.order[#question.order + 1] = key
+            end
+        end
+        return true, true
+    end)
+    Patch(Rp, "Forget", function() question = nil end)
+    Patch(Rp, "IsSharing", function() return true end)
+    Patch(Rp, "IsHelping", function() return true end)
+    for _, name in ipairs({ "SetSharing", "SetHelping" }) do Patch(Rp, name, Nothing) end
+
+    -- Groups and availability: my choices aren't saved.
+    for _, name in ipairs({ "SetMyRole", "SetLastRole", "SetNewPlayer" }) do Patch(G, name, Nothing) end
+    Patch(P, "SetNote", Nothing)
+
+    -- The map: the made-up players' dots instead of the real ones.
+    if ns.AllyMap and ns.AllyMap.DemoDots then ns.AllyMap:DemoDots(data.dots) end
 
     -- Test mode's badge and Debug tab hide (and the real guild's name shows).
     Patch(ns.Guild, "IsSandbox", function() return false end)

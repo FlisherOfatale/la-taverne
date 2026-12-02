@@ -854,6 +854,17 @@ function AllyMap:ZoneOf(name)
     return nil
 end
 
+-- Demo mode (Demo.lua): these made-up dots instead of everyone's, for the session (nothing real
+-- comes in meanwhile: Comm drops it).
+function AllyMap:DemoDots(list)
+    wipe(live)
+    for _, e in ipairs(list) do
+        e.at, e.lease = GetTime(), math.huge
+        live[e.key] = e
+    end
+    Refresh()
+end
+
 function AllyMap:Count()
     local n = 0
     for _ in pairs(live) do n = n + 1 end
