@@ -706,7 +706,7 @@ function Alliance.StatusLines(L)
     L("alliance channel health", ns.Comm:AllyHealthText())
     local s = ns.AllyChat.stats
     L("allied chat", ns.AllyChat.Enabled() and "on" or "off", "GuildUnion", ns.AllyChat:CanTurnOff() and "loaded" or "no", "tag", ns.db.allyChat.showTag and "on" or "off", "lynx", ns.db.allyChat.showLynx ~= false and "on" or "off",
-        "lines shown: handler", s.handler, "chattynator", s.chattynator or 0, "tagged", s.tagged, "fallback", s.fallback,
+        "lines shown: own", s.own, "chattynator", s.chattynator or 0, "elvui", s.elvui, "filtered out", s.filtered, "tagged", s.tagged,
         "guild window", ns.AllyChat:IsWindowHooked() and "hooked" or "not loaded yet", "saved lines", #ns.db.allyLog)
     if s.lastError then L("last handler error", s.lastError) end
     if ns.Vouch then ns.Vouch:Report(L) end

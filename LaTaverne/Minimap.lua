@@ -190,7 +190,7 @@ local launcher = LibStub("LibDataBroker-1.1"):NewDataObject(ADDON, {
             end
             if ns.Relay:IsHolding("chat") then tooltip:AddLine(ns.Relay:MyStateText()) end
         end
-        if ns.Guild:IsSandbox() then
+        if ns.Guild:ShowsSandbox() then
             tooltip:AddLine(format(L["Test guild: %s"], ns.Guild:GetName() or "?"), 1, 0.6, 0)
         end
         tooltip:AddLine(L["Click to open or close. Right-click: quick menu."], 0.6, 0.6, 0.6)

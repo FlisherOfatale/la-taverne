@@ -259,7 +259,7 @@ if GetLocale() == "frFR" then
     L["Type /reload to finish switching test mode."] = "Tapez /reload pour terminer le changement de mode test."
     L["Continue"] = "Continuer"
     L["Demo mode is on. Type /reload to leave it."] = "Le mode démo est actif. Tapez /reload pour le quitter."
-    L["Demo mode: first remove your group, leave the one you joined, stop your availability and auto-invite."] = "Mode démo : retirez d'abord votre groupe, quittez celui que vous avez rejoint, arrêtez votre disponibilité et l'invitation automatique."
+    L["Demo mode: first remove your group, leave the one you joined, stop your availability, auto-invite and zone call."] = "Mode démo : retirez d'abord votre groupe, quittez celui que vous avez rejoint, arrêtez votre disponibilité, l'invitation automatique et votre appel de zone."
     L["Demo mode: La Taverne shows made-up players and groups, for screenshots. Nothing is sent, the buttons do nothing. Type /reload to leave it."] = "Mode démo : La Taverne affiche des joueurs et des groupes inventés, pour les captures d'écran. Rien n'est envoyé, les boutons ne font rien. Tapez /reload pour le quitter."
     L["Demo: chain runs, quests welcome"] = "Plusieurs runs à la suite, quêtes bienvenues"
     L["Demo: one more DPS and we go"] = "Encore un DPS et on part"

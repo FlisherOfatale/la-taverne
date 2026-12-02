@@ -60,6 +60,7 @@ local function Store()
 end
 
 local lastSent = -math.huge -- (GetTime) my call last sent
+local endAgain = nil -- { id, tries }: my ended call's CALL_END, sent again (Stop)
 local lastStart = -math.huge -- (GetTime) my last new call
 
 function Calls:Mine()
@@ -99,6 +100,7 @@ function Calls:Start(kindKey)
     s.callId = ((s.callId or 0) % 100000) + 1
     s.call = { kind = k.key, zone = zone, id = s.callId, start = now, ends = now + k.last }
     lastStart = GetTime()
+    endAgain = nil -- (the new call replaces the old one on the others' maps)
     Send(s.call)
     ns.Print(format(L["Your zone call is on in %s: %s. Players in this zone are told, and your guild and the allied guilds see it on their map."],
         ns.ZoneName(zone) or "?", k.text))
@@ -107,14 +109,20 @@ function Calls:Start(kindKey)
     return true
 end
 
--- End my call. why: a chat line to say why (nil: none).
+local function SendEnd(id)
+    ns.Comm:Send("CALL_END", { id = id }, "NORMAL")
+    if ns.Alliance:IsActive() then ns.Comm:SendAlly("CALL_END", { id = id }, "NORMAL") end
+end
+
+-- End my call. why: a chat line to say why (nil: none). Its CALL_END goes again at the next two
+-- checks, in case the first was lost (a full queue): the others drop an extra one.
 function Calls:Stop(why)
     local s = Store()
     local c = s.call
     if not c then return end
     s.call = nil
-    ns.Comm:Send("CALL_END", { id = c.id }, "NORMAL")
-    if ns.Alliance:IsActive() then ns.Comm:SendAlly("CALL_END", { id = c.id }, "NORMAL") end
+    SendEnd(c.id)
+    endAgain = { id = c.id, tries = 2 }
     if why then ns.Print(why) end
     Changed()
     Calls.Refresh()
@@ -125,6 +133,11 @@ local function CheckMine()
     if ns.demo then return end -- (demo mode, Demo.lua: my real call is left alone until the reload)
     local s = ns.db and Store()
     local c = s and s.call
+    if endAgain and not c then
+        SendEnd(endAgain.id)
+        endAgain.tries = endAgain.tries - 1
+        if endAgain.tries <= 0 then endAgain = nil end
+    end
     if not c then return end
     if GetServerTime() >= c.ends then
         s.call = nil

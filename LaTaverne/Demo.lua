@@ -538,8 +538,9 @@ local function PatchAll()
         if Cl.DemoCalls then Cl:DemoCalls(data.calls) end
     end
 
-    -- Test mode's badge and Debug tab hide (and the real guild's name shows).
-    Patch(ns.Guild, "IsSandbox", function() return false end)
+    -- The real guild's name shows, not test mode's (whose badge and Debug tab hide: ShowsSandbox).
+    -- (IsSandbox stays: messages already waiting still go to the test channel, not the guild.)
+    Patch(ns.Guild, "GetName", function() return data.myGuild end)
 end
 
 -- On -----------------------------------------------------------------------------------------------
@@ -552,8 +553,9 @@ function Demo:Start()
         return
     end
     -- My real things would stop going out while it's on: not with any of them running.
-    if ns.Groups:GetMine() or ns.Groups:GetJoined() or ns.Players:IsActive() or ns.Invites:IsActive() then
-        ns.Print(L["Demo mode: first remove your group, leave the one you joined, stop your availability and auto-invite."])
+    if ns.Groups:GetMine() or ns.Groups:GetJoined() or ns.Players:IsActive() or ns.Invites:IsActive()
+        or (ns.Calls and ns.Calls:Mine()) then
+        ns.Print(L["Demo mode: first remove your group, leave the one you joined, stop your availability, auto-invite and zone call."])
         return
     end
     ns.demo = true

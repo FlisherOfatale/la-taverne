@@ -157,7 +157,7 @@ end
 
 local function GuildLine()
     local name = ns.Guild:GetName() or "?"
-    if ns.Guild:IsSandbox() then
+    if ns.Guild:ShowsSandbox() then
         return "|cffff9900" .. format(L["Test guild: %s"], name) .. "|r"
     end
     return format(L["Guild: %s"], name)
@@ -4221,10 +4221,10 @@ local function BuildOfficerPanel()
                 -- Test mode: the same steps, in the test guild window.
                 hint = L["The game doesn't let addons write the Guild Info: you paste it yourself. This text is your whole Guild Info, with La Taverne's lines updated and the rest unchanged."]
                     .. "\n\n" .. "1. " .. L["Copy it: Ctrl+C (it's already selected)."]
-                    .. "\n" .. "2. " .. (ns.Guild:IsSandbox() and L["Open the test guild window (button above La Taverne's window)."]
+                    .. "\n" .. "2. " .. (ns.Guild:ShowsSandbox() and L["Open the test guild window (button above La Taverne's window)."]
                         or L["Open the guild window, then the Guild Info."])
                     .. "\n" .. "3. |cffff9900" .. L["Replace everything: Ctrl+A to select all, then Ctrl+V. Don't add it at the end."] .. "|r"
-                    .. "\n" .. "4. " .. (ns.Guild:IsSandbox() and L["Click Save there."] or L["Accept."])
+                    .. "\n" .. "4. " .. (ns.Guild:ShowsSandbox() and L["Click Save there."] or L["Accept."])
                     .. "\n\n" .. L["La Taverne sees it within a few seconds, and this page shows it saved."],
                 text = paste,
                 selectAll = true,
@@ -4357,7 +4357,7 @@ local function BuildOfficerPanel()
             previewLabel:SetText(L["La Taverne's lines in the Guild Info now:"])
         end
 
-        if ns.Guild:IsSandbox() then
+        if ns.Guild:ShowsSandbox() then
             countText:SetText("")
         else
             local total = #ns.Alliance.ReplaceLines(GetGuildInfoText and GetGuildInfoText() or "", lines)
@@ -5481,7 +5481,7 @@ local GUILDLESS_PAGES = { recruiting = true, options = true }
 local function PageAllowed(page)
     if not ns.Guild:InGuild() and not GUILDLESS_PAGES[page] then return false end
     if page == "officers" then return ns.Guild:IsOfficer() and true or false end
-    if page == "debug" then return ns.Guild:IsSandbox() and true or false end
+    if page == "debug" then return ns.Guild:ShowsSandbox() and true or false end
     if page == "autoinvite" or page == "autoinviteSettings" then return ns.Invites:IsAllowed() end
     -- Advanced mode with an alliance (the relay is for the allied guilds), or opened by
     -- /taverne relay (until another page is shown).
@@ -5665,7 +5665,7 @@ local function LayoutSideTabs()
         local section = b.section
         local shown
         if section.action then
-            shown = (not section.sandboxOnly or ns.Guild:IsSandbox()) and true or false
+            shown = (not section.sandboxOnly or ns.Guild:ShowsSandbox()) and true or false
         else
             shown = #VisiblePages(section) > 0
         end
@@ -5861,7 +5861,7 @@ function UI:Refresh()
         return
     end
     LayoutSideTabs()
-    frame.TestBadge:SetShown(ns.Guild:IsSandbox() and true or false)
+    frame.TestBadge:SetShown(ns.Guild:ShowsSandbox() and true or false)
     local panel = panels[currentPage]
     if panel then panel:Refresh() end
     -- Looking at Browse: the invitations on top won't pull me there again.

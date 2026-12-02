@@ -337,11 +337,15 @@ local function ChannelId(ch)
     return nil
 end
 
+-- Off every chat window. The game's own function, never the chat window's Lua
+-- (ChatFrame_RemoveChannel writes the window's channel lists: run by La Taverne, that taints
+-- the game's handling of channel lines). A window's list may keep the name until the game
+-- rebuilds it: its lines and notices are hidden by HideMine below meanwhile.
 local function HideChannel(name)
-    if not ChatFrame_RemoveChannel then return end
+    if not RemoveChatWindowChannel then return end
     for i = 1, NUM_CHAT_WINDOWS or 10 do
         local frame = _G["ChatFrame" .. i]
-        if frame then ChatFrame_RemoveChannel(frame, name) end
+        if frame and frame.GetID then pcall(RemoveChatWindowChannel, frame:GetID(), name) end
     end
 end
 
@@ -407,9 +411,11 @@ end
 -- Channels does the same when dragging one), keeping the others in their order. Not in a fight
 -- (see ChannelsHeld). At most SWAPS_MAX swaps per session, in case something keeps undoing them.
 -- A channel's messages are addressed by its number when queued (ChatThrottleLib): a swap waits
--- until nothing is waiting to go (at most DRAIN_TRIES checks, DRAIN_EVERY apart), and nothing
--- goes out on my channels while the game applies it (moving: queued meanwhile, positions dropped).
-local SWAPS_MAX, DRAIN_TRIES, DRAIN_EVERY = 30, 15, 2
+-- until nothing is waiting to go (checked every DRAIN_EVERY; after DRAIN_TRIES checks, every
+-- DRAIN_LATER: never while something waits, it would go to the channel taking that number), and
+-- nothing goes out on my channels while the game applies it (moving: queued meanwhile, positions
+-- dropped, a chat line's resend waits).
+local SWAPS_MAX, DRAIN_TRIES, DRAIN_EVERY, DRAIN_LATER = 30, 15, 2, 30
 local swaps, orderPending, drainTries = 0, false, 0
 local moving = false
 
@@ -417,6 +423,20 @@ local function IsMine(name)
     if ChannelByName(name) then return true end
     local lower = name:lower()
     return lower:match("^latavernea%w+$") or lower:match("^latavernet%w+$") or false
+end
+
+-- My channels' lines and notices in the chat windows (a window's list may keep one until the
+-- game rebuilds it: HideChannel): never shown. A chat filter, the game's way for addons.
+local function HideMine(_, _, ...)
+    local base = select(9, ...)
+    if type(base) == "string" and not (issecretvalue and issecretvalue(base)) and IsMine(base) then return true end
+    return false
+end
+local AddFilter = (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter) or ChatFrame_AddMessageEventFilter
+if AddFilter then
+    for _, event in ipairs({ "CHAT_MSG_CHANNEL", "CHAT_MSG_CHANNEL_NOTICE", "CHAT_MSG_CHANNEL_NOTICE_USER" }) do
+        AddFilter(event, HideMine)
+    end
 end
 
 -- The joined channels in number order: { { id, mine }, ... }
@@ -443,20 +463,28 @@ function Comm:KeepChannelsLast()
     for k = 1, #list - 1 do
         local a, b = list[k], list[k + 1]
         if a.mine and not b.mine then
-            if Comm:Pending() and drainTries < DRAIN_TRIES then
+            if Comm:Pending() then
                 drainTries = drainTries + 1
                 orderPending = true
-                C_Timer.After(DRAIN_EVERY, function() orderPending = false; Comm:KeepChannelsLast() end)
+                C_Timer.After(drainTries <= DRAIN_TRIES and DRAIN_EVERY or DRAIN_LATER,
+                    function() orderPending = false; Comm:KeepChannelsLast() end)
                 return
             end
             drainTries = 0
             if not pcall(swap, a.id, b.id) then return end
             moving = true
             swaps = swaps + 1
-            -- (as the game's own swap does: each channel keeps its chat colour)
+            -- Each channel keeps its chat colour: the colours belong to the numbers, so they
+            -- swap too. With ChangeChatColor, whose event the chat windows apply themselves;
+            -- never written into ChatTypeInfo here (the game's swap does, from its own code: run
+            -- by La Taverne, it would taint the game's handling of these channels' lines).
             local ta, tb = "CHANNEL" .. a.id, "CHANNEL" .. b.id
-            local info = ChatTypeInfo
-            if info and info[ta] and info[tb] then info[ta], info[tb] = info[tb], info[ta] end
+            local ia, ib = ChatTypeInfo and ChatTypeInfo[ta], ChatTypeInfo and ChatTypeInfo[tb]
+            if ChangeChatColor and ia and ib and (ia.r ~= ib.r or ia.g ~= ib.g or ia.b ~= ib.b) then
+                local ar, ag, ab, br, bg, bb = ia.r, ia.g, ia.b, ib.r, ib.g, ib.b
+                pcall(ChangeChatColor, ta, br, bg, bb)
+                pcall(ChangeChatColor, tb, ar, ag, ab)
+            end
             self:LogNote(format("channel order: %s /%d moved after %s (now /%d)", a.name, a.id, b.name, b.id))
             -- (the game applies it a moment later: look again then for the next one)
             orderPending = true
@@ -1233,7 +1261,9 @@ local function PartDone(arg, didSend, result)
     local wanted = msg.retry == true or (type(msg.retry) == "function" and msg.retry())
     if not didSend and result == CHANNEL_THROTTLE and wanted and not msg.resent then
         msg.resent = true -- once per message, even when several of its parts are refused
-        C_Timer.After(RESEND_DELAY, function()
+        local function Resend()
+            -- (a channel being moved, KeepChannelsLast: once it's done)
+            if moving then C_Timer.After(1, Resend) return end
             if ns.reloadPending or not msg.ch.ready then
                 Comm:LogNote(format("%s not resent: the channel isn't ready", tostring(msg.kind)))
                 return
@@ -1249,7 +1279,8 @@ local function PartDone(arg, didSend, result)
                 if onResend then onResend(msg.kind, Comm.lastSend.parts, Comm.lastSend.bytes) end
             end
             Comm.lastSend = before
-        end)
+        end
+        C_Timer.After(RESEND_DELAY, Resend)
     end
 end
 
