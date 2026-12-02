@@ -406,8 +406,12 @@ end
 -- La Taverne's after every other channel, one swap at a time (the game's Chat Settings >
 -- Channels does the same when dragging one), keeping the others in their order. Not in a fight
 -- (see ChannelsHeld). At most SWAPS_MAX swaps per session, in case something keeps undoing them.
-local SWAPS_MAX = 30
-local swaps, orderPending = 0, false
+-- A channel's messages are addressed by its number when queued (ChatThrottleLib): a swap waits
+-- until nothing is waiting to go (at most DRAIN_TRIES checks, DRAIN_EVERY apart), and nothing
+-- goes out on my channels while the game applies it (moving: queued meanwhile, positions dropped).
+local SWAPS_MAX, DRAIN_TRIES, DRAIN_EVERY = 30, 15, 2
+local swaps, orderPending, drainTries = 0, false, 0
+local moving = false
 
 local function IsMine(name)
     if ChannelByName(name) then return true end
@@ -439,7 +443,15 @@ function Comm:KeepChannelsLast()
     for k = 1, #list - 1 do
         local a, b = list[k], list[k + 1]
         if a.mine and not b.mine then
+            if Comm:Pending() and drainTries < DRAIN_TRIES then
+                drainTries = drainTries + 1
+                orderPending = true
+                C_Timer.After(DRAIN_EVERY, function() orderPending = false; Comm:KeepChannelsLast() end)
+                return
+            end
+            drainTries = 0
             if not pcall(swap, a.id, b.id) then return end
+            moving = true
             swaps = swaps + 1
             -- (as the game's own swap does: each channel keeps its chat colour)
             local ta, tb = "CHANNEL" .. a.id, "CHANNEL" .. b.id
@@ -448,7 +460,11 @@ function Comm:KeepChannelsLast()
             self:LogNote(format("channel order: %s /%d moved after %s (now /%d)", a.name, a.id, b.name, b.id))
             -- (the game applies it a moment later: look again then for the next one)
             orderPending = true
-            C_Timer.After(1, function() orderPending = false; Comm:KeepChannelsLast() end)
+            C_Timer.After(1, function()
+                orderPending, moving = false, false
+                FlushQueue()
+                Comm:KeepChannelsLast()
+            end)
             return
         end
     end
@@ -958,7 +974,7 @@ end
 local function Route()
     if ns.Guild:IsSandbox() then
         local ch = channels.sandbox
-        if not (ch and ch.ready) then return nil end
+        if not (ch and ch.ready) or moving then return nil end
         local id = ChannelId(ch)
         if not id then
             ch.ready = false
@@ -1246,6 +1262,7 @@ end
 -- opts: { kind = message type, retry = send it again if the channel throttle refuses it,
 -- onDone(ok, code) = the sent log's (PartDone) }.
 SendOnChannel = function(ch, text, prio, prefix, opts)
+    if moving then return false end -- (a channel being moved: see KeepChannelsLast)
     local id = ChannelId(ch)
     if not id then
         ch.ready = false
