@@ -399,6 +399,68 @@ function Comm:LeaveAllChannels()
     for role in pairs(channels) do self:LeaveChannel(role) end
 end
 
+-- A La Taverne channel takes the lowest free number when joined: joined while the game's own
+-- channels are away (a loading screen, an instance, the chat server dropping), it can become /1
+-- and push General further. Once mine are ready, and whenever the game joins a channel, move
+-- La Taverne's after every other channel, one swap at a time (the game's Chat Settings >
+-- Channels does the same when dragging one), keeping the others in their order. Not in a fight
+-- (see ChannelsHeld). At most SWAPS_MAX swaps per session, in case something keeps undoing them.
+local SWAPS_MAX = 30
+local swaps, orderPending = 0, false
+
+local function IsMine(name)
+    if ChannelByName(name) then return true end
+    local lower = name:lower()
+    return lower:match("^latavernea%w+$") or lower:match("^latavernet%w+$") or false
+end
+
+-- The joined channels in number order: { { id, mine }, ... }
+local function JoinedChannels()
+    local out = {}
+    for i = 1, (MAX_WOW_CHAT_CHANNELS or 20) do
+        local ok, id, name = pcall(GetChannelName, i)
+        if ok and type(id) == "number" and id > 0 and type(name) == "string" and name ~= "" then
+            out[#out + 1] = { id = id, mine = IsMine(name), name = name }
+        end
+    end
+    return out
+end
+
+function Comm:KeepChannelsLast()
+    local swap = C_ChatInfo and C_ChatInfo.SwapChatChannelsByChannelIndex
+    if not swap or orderPending or swaps >= SWAPS_MAX then return end
+    if ChannelsHeld() then
+        orderPending = true
+        C_Timer.After(5, function() orderPending = false; Comm:KeepChannelsLast() end)
+        return
+    end
+    local list = JoinedChannels()
+    for k = 1, #list - 1 do
+        local a, b = list[k], list[k + 1]
+        if a.mine and not b.mine then
+            if not pcall(swap, a.id, b.id) then return end
+            swaps = swaps + 1
+            -- (as the game's own swap does: each channel keeps its chat colour)
+            local ta, tb = "CHANNEL" .. a.id, "CHANNEL" .. b.id
+            local info = ChatTypeInfo
+            if info and info[ta] and info[tb] then info[ta], info[tb] = info[tb], info[ta] end
+            self:LogNote(format("channel order: %s /%d moved after %s (now /%d)", a.name, a.id, b.name, b.id))
+            -- (the game applies it a moment later: look again then for the next one)
+            orderPending = true
+            C_Timer.After(1, function() orderPending = false; Comm:KeepChannelsLast() end)
+            return
+        end
+    end
+end
+
+-- The game joined or changed a channel (General and Trade come back after a loading screen):
+-- check the order a moment later.
+ns.On("CHAT_MSG_CHANNEL_NOTICE", function(notice)
+    if notice == "YOU_JOINED" or notice == "YOU_CHANGED" then
+        C_Timer.After(2, function() if loggedIn then Comm:KeepChannelsLast() end end)
+    end
+end)
+
 -- ChatThrottleLib's queues, for /taverne debug: one line per priority (messages waiting, how
 -- many queues the game's throttle parked, bandwidth left), plus La Taverne's own queues.
 function Comm:QueueText()
@@ -492,6 +554,7 @@ local function Probe(ch)
             HideChannel(ch.name)
             FlushQueue()
             Comm:LeaveStrayChannels()
+            Comm:KeepChannelsLast()
             if Comm.onReady then Comm.onReady(ch.role) end
             for _, fn in ipairs(Comm.readyListeners) do fn(ch.role) end
             return
