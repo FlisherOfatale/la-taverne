@@ -287,7 +287,7 @@ end
 -- via: "ally" for my guild's messages read from the alliance channel (OnAllyMessage), nil
 -- otherwise; handlers get it last (the relay report says which channel a holder is heard on).
 local function Dispatch(scope, msgType, sender, payload, protocol, size, via)
-    if ns.demo then return end -- demo mode (Demo.lua): the window shows made-up data, real messages wait for the reload
+    if ns.demo then return end -- demo mode (Demo.lua): the window shows made-up data, real messages are dropped
     local list = handlers[scope] and handlers[scope][msgType]
     local isSelf = ns.IsMe(sender)
     -- (Log off: Trace only counts the unusual ones.)

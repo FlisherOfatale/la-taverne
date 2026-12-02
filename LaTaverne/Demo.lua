@@ -1,4 +1,4 @@
-local _, ns = ...
+local ADDON, ns = ...
 
 -- Demo mode (/taverne demo): the window fills with made-up players, groups and guilds, to take
 -- screenshots of La Taverne in use. Display only: nothing goes out and nothing that comes in is
@@ -10,8 +10,7 @@ local _, ns = ...
 -- Guild relay tab hides (a diagnostic page). Works with or without test mode (the test badge and
 -- the Debug tab hide while it's on).
 
-local Demo = {}
-ns.Demo = Demo
+local Demo = ns.NewModule("Demo")
 local L = ns.L
 
 -- Made-up names ("Firstname Lastname", like WoW Forever's) and classes.
