@@ -4445,6 +4445,31 @@ local function AddTierLine(tip, line)
 end
 
 local CARD_HEADER, CARD_ROW, CARD_GAP = 34, 24, 12
+-- An allied guild with fewer than this share of its players online confirmed: its card offers a
+-- /who of the guild (Vouch.lua), first-hand proof for up to the game's limit in one click.
+local WHO_BELOW, WHO_MIN_ONLINE = 0.5, 2
+
+-- A party invite, the game's way (the game says why when it can't).
+local function InviteToGroup(name)
+    if C_PartyInfo and C_PartyInfo.InviteUnit then C_PartyInfo.InviteUnit(name) elseif InviteUnit then InviteUnit(name) end
+end
+
+-- Right-click on a player of the Alliance page: /who (another guild's player), whisper, invite.
+local function PlayerMenu(name, allied)
+    return function(_, root)
+        root:CreateTitle(name)
+        if allied and ns.Vouch:CanWho() then
+            local who = root:CreateButton(L["Check with /who"], function() ns.Vouch:WhoPlayer(name) end)
+            who:SetEnabled(not ns.Vouch:WhoBusy())
+            who:SetTooltip(function(tip)
+                tip:SetText(L["Check with /who"], 1, 0.82, 0)
+                tip:AddLine(L["The game says which guild this player is in: proof no player can fake. One search every few seconds."], 1, 1, 1, true)
+            end)
+        end
+        root:CreateButton(L["Whisper"], function() Whisper(name) end)
+        root:CreateButton(L["Invite to a group"], function() InviteToGroup(name) end)
+    end
+end
 
 local FOLD_OPEN = "|TInterface\\Buttons\\UI-MinusButton-Up:16:16|t "
 local FOLD_CLOSED = "|TInterface\\Buttons\\UI-PlusButton-Up:16:16|t "
@@ -4476,9 +4501,30 @@ local function InitAllianceRow(row, item)
         row.hit:SetAllPoints()
         row.hit:SetScript("OnEnter", function(self) if self.tooltip then ShowTooltip(self, self.tooltip) end end)
         row.hit:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        row.hit:SetScript("OnClick", function(self) if self.onClick then self.onClick() end end)
+        row.hit:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        row.hit:SetScript("OnClick", function(self, button)
+            if button == "RightButton" then
+                if self.menu then ns.ContextMenu(self, self.menu) end
+            elseif self.onClick then
+                self.onClick()
+            end
+        end)
+        -- An allied guild's header, few of its players confirmed: a /who of the guild.
+        row.who = NewButton(row, L["Check with /who"], 130, 20)
+        row.who:SetPoint("RIGHT", row.side, "LEFT", -12, 0)
+        row.who:SetFrameLevel(row.hit:GetFrameLevel() + 2)
+        row.who:SetScript("OnClick", function(self) if self.guild then ns.Vouch:WhoGuild(self.guild) end end)
+        row.who:SetScript("OnEnter", function(self)
+            ShowTooltip(self, { L["Check with /who"],
+                L["Few players of this guild are confirmed yet. One click asks the game which of them are online in it: proof no player can fake, for up to the game's limit at once."],
+                L["One search every few seconds."] })
+        end)
+        row.who:SetScript("OnLeave", function() GameTooltip:Hide() end)
         row.built = true
     end
+    row.who:SetShown(item.kind == "guild" and item.whoCheck == true)
+    row.who.guild = item.kind == "guild" and item.name or nil
+    row.who:SetEnabled(not ns.Vouch:WhoBusy())
     local header, player, relay = item.kind == "guild", item.kind == "player", item.kind == "relay"
     local note = item.kind == "note"
     -- Relayed players: their own folded part of the card (sub), then a row each (relayedRow).
@@ -4493,6 +4539,7 @@ local function InitAllianceRow(row, item)
     row.hit:EnableMouse(header or player or relay or sub or relayedRow)
     row.hit.tooltip = nil
     row.hit.onClick = item.onClick
+    row.hit.menu = (player or relayedRow) and PlayerMenu(item.player.name, not item.mine) or nil
     if header then
         row.title:SetText((item.open and FOLD_OPEN or FOLD_CLOSED) .. item.name
             .. "  |cff8fb8e8[" .. (item.tag or "?") .. "]|r"
@@ -4521,6 +4568,7 @@ local function InitAllianceRow(row, item)
         if (p.hidden or 0) > 0 then tip[#tip + 1] = format(L["%d messages hidden this session."], p.hidden) end
         if p.seen then tip[#tip + 1] = L["Last heard from:"] .. " " .. Ago(p.seen) end
         AddTierLine(tip, p.tierLine)
+        tip[#tip + 1] = "|cff808080" .. L["Right-click: /who, whisper, invite."] .. "|r"
         row.hit.tooltip = tip
         row.seen:SetText(p.seen and Ago(p.seen) or "")
     elseif player then
@@ -4558,6 +4606,8 @@ local function InitAllianceRow(row, item)
         end
         local level = LevelLine(p.level)
         if level then table.insert(row.hit.tooltip, 2, level) end
+        row.hit.tooltip[#row.hit.tooltip + 1] = "|cff808080"
+            .. (item.mine and L["Right-click: whisper, invite."] or L["Right-click: /who, whisper, invite."]) .. "|r"
         row.seen:SetText(p.seen and Ago(p.seen) or "")
     else
         row.note:SetText(item.text)
@@ -4802,6 +4852,14 @@ local function BuildNetworkPanel()
             end
             if #seen > 0 then parts[#parts + 1] = format(L["%d online, %d known"], #online, #seen) end
             g.side = table.concat(parts, "  ·  ")
+            -- Few of an allied guild's players online confirmed: a /who of the guild on its header.
+            if not g.mine and #online >= WHO_MIN_ONLINE and ns.Vouch:CanWho() then
+                local confirmed = 0
+                for _, pl in ipairs(online) do
+                    if pl.state == "confirmed" then confirmed = confirmed + 1 end
+                end
+                g.whoCheck = confirmed < #online * WHO_BELOW
+            end
             -- Folded: my guild by default (its members are on Availability too), the others open.
             if self.open[key] == nil then self.open[key] = not g.mine end
             g.open = self.open[key]

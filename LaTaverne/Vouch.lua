@@ -223,7 +223,7 @@ local function Vouched(name, guild)
 end
 
 local SOURCE_TEXT = { group = "in the group", target = "target", mouseover = "mouseover",
-    nameplate = "nameplate", roster = "guild roster" }
+    nameplate = "nameplate", roster = "guild roster", who = "the game's /who" }
 
 -- One line saying why, for the Alliance page and the chat line. nil: nothing to say.
 local function Reason(rec, entry)
@@ -933,6 +933,109 @@ function Vouch:AskAbout(name)
     end
     Changed()
     return true
+end
+
+-- The game's /who: a player's guild straight from the server, first-hand like a sighting. The
+-- game runs it only right after a click (or a typed command), never from a timer: each lookup is
+-- one click on the Alliance page. One at a time. Every result goes into the ledger with the guild
+-- the game shows (a guild's lookup: its members online, up to the game's limit).
+local WHO_WAIT = 5 -- seconds for the results; none by then: the game refused it (too soon after another)
+local whoPending   -- { key (a player's lookup) or guild (a guild's), name, timer }
+local whoFrame
+
+local function WhoToUi(on)
+    if C_FriendList and C_FriendList.SetWhoToUi then pcall(C_FriendList.SetWhoToUi, on) end
+end
+
+local function WhoDone(text)
+    local q = whoPending
+    whoPending = nil
+    if q and q.timer then q.timer:Cancel() end
+    -- (Results go to the game's Who list, not the chat, only while asked: the game's Who window
+    -- asks it too while it's open.)
+    if not (FriendsFrame and FriendsFrame:IsShown()) then WhoToUi(false) end
+    if text then ns.Print(text) end
+    Changed()
+end
+
+local function OnWhoList()
+    local q = whoPending
+    if not q then return end
+    local api = C_FriendList
+    local shown, total = 0, 0
+    if api and api.GetNumWhoResults then shown, total = api.GetNumWhoResults() end
+    local me, found, inGuild = ns.FullName("player"), nil, 0
+    for i = 1, tonumber(shown) or 0 do
+        local info = api.GetWhoInfo and api.GetWhoInfo(i)
+        local name = type(info) == "table" and info.fullName or nil
+        local guild = type(info) == "table" and info.fullGuildName or nil
+        if type(name) == "string" and name ~= "" and not IsSecret(name) and not IsSecret(guild) then
+            local key = ns.NameKey(name)
+            if key == q.key then found = { name = name, guild = guild } end
+            if q.guild and SameGuild(guild, q.guild) then inGuild = inGuild + 1 end
+            if type(guild) == "string" and guild ~= "" then
+                Write(key, name, guild, "who", me, 1, 0)
+                if players[key] then Recheck(players[key]) end
+            end
+        end
+    end
+    if q.guild then
+        local text = format(L["/who: %d members of %s online, checked."], inGuild, TagOf(q.guild))
+        if (tonumber(total) or 0) > (tonumber(shown) or 0) then
+            text = text .. " " .. L["The game shows only part of them: check again later for the others."]
+        end
+        WhoDone(text)
+    elseif not found then
+        WhoDone(format(L["/who: %s isn't online, or the name doesn't match."], q.name))
+    elseif type(found.guild) ~= "string" or found.guild == "" then
+        WhoDone(format(L["/who: %s isn't in a guild."], found.name))
+    else
+        WhoDone(format(L["/who: %s is in %s."], found.name, found.guild))
+    end
+end
+
+local function WhoSend(filter, q)
+    if whoPending or ns.Guild:IsSandbox() then return false end
+    local send = (C_FriendList and C_FriendList.SendWho) or SendWho
+    if not send then return false end
+    if not whoFrame then
+        whoFrame = CreateFrame("Frame")
+        whoFrame:RegisterEvent("WHO_LIST_UPDATE")
+        whoFrame:SetScript("OnEvent", OnWhoList)
+    end
+    whoPending = q
+    WhoToUi(true)
+    if not pcall(send, filter) then
+        WhoDone(L["The game refused the /who search."])
+        return false
+    end
+    q.timer = C_Timer.NewTimer(WHO_WAIT, function()
+        if whoPending == q then
+            WhoDone(L["No answer to the /who search: the game allows one every few seconds. Try again in a moment."])
+        end
+    end)
+    Changed()
+    return true
+end
+
+-- A /who on its way: the buttons wait.
+function Vouch:WhoBusy() return whoPending ~= nil end
+
+-- Can this game look players up? (Not in test mode: the test guild isn't a real one.)
+function Vouch:CanWho()
+    return not ns.Guild:IsSandbox() and ((C_FriendList and C_FriendList.SendWho) or SendWho) ~= nil
+end
+
+-- Look a player up (from a click). Returns true when sent.
+function Vouch:WhoPlayer(name)
+    if type(name) ~= "string" or name == "" then return false end
+    return WhoSend('n-"' .. name .. '"', { key = ns.NameKey(name), name = name })
+end
+
+-- Look a guild's members online up (from a click). Returns true when sent.
+function Vouch:WhoGuild(guild)
+    if type(guild) ~= "string" or guild == "" then return false end
+    return WhoSend('g-"' .. guild .. '"', { guild = guild, name = guild })
 end
 
 function Vouch:Forget()
