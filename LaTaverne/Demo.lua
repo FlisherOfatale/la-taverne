@@ -299,13 +299,17 @@ local function Build()
         end
     end
 
+    -- My availability form's saved choices (never my real note): two dungeons and a note.
+    local mySettings = { dungeons = { [dungeons[1]] = true, [dungeons[2] or dungeons[1]] = true },
+        duration = ns.Players.DEFAULT_DURATION, note = Note("Demo: free after dinner, happy to help with quests") }
+
     local myGuild = ns.Guild:GetName()
     if not myGuild or myGuild == "" then myGuild = "La Taverne" end
     return {
         mine = mine, invitation = invitation, others = others, available = available,
         guildUsers = guildUsers, allyUsers = allyUsers, onlineOthers = onlineOthers, queue = queue, recent = recent,
         relayed = relayed, candidates = candidates, recruiters = recruiters, dots = dots, calls = calls,
-        relays = { guild = guildRelay, ally = allyRelay },
+        relays = { guild = guildRelay, ally = allyRelay }, mySettings = mySettings,
         myGuild = myGuild, myTag = ns.Alliance:GetTag(myGuild) or "TAV", started = now,
     }
 end
@@ -359,6 +363,7 @@ local function PatchAll()
     Patch(P, "IsPaused", function() return false end)
     Patch(P, "Remaining", function() return 45 * 60 - (Now() - data.started) % (45 * 60) end)
     Patch(P, "GetAvailable", function() return data.available end)
+    Patch(P, "Settings", function() return data.mySettings end)
     Patch(P, "CountAvailable", function() return #data.available end)
     Patch(P, "CountFitting", function()
         local n = 0

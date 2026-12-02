@@ -269,6 +269,7 @@ if GetLocale() == "frFR" then
     L["Demo: free all evening"] = "Libre toute la soirée"
     L["Demo: need the quest inside"] = "J'ai besoin de la quête à l'intérieur"
     L["Demo: first time there"] = "Première fois là-bas"
+    L["Demo: free after dinner, happy to help with quests"] = "Libre après le souper, content d'aider pour les quêtes"
     L["Demo: elite quests, then the next zone"] = "Quêtes élites, puis la zone suivante"
     L["Demo: elite quest chain"] = "Suite de quêtes élites"
     L["Demo: world boss, everyone welcome"] = "Boss mondial, tout le monde est bienvenu"
