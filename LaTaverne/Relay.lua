@@ -1911,6 +1911,13 @@ function Relay:SetHelp(on)
     Changed()
 end
 
+-- Leaving for a while without logging out (test mode's switch, demo mode): the jobs I hold are
+-- handed over while messages still go out, as at a logout, and not claimed back before the reload.
+function Relay:HandOver()
+    loggingOut = true
+    for _, job in ipairs(JOB_ORDER) do Release(job, "logout") end
+end
+
 -- How many other players of my guild can do this job right now: online, hello heard lately
 -- (they're sent every 4-4.5 min), switch on, the job in what they can do; how many of them are
 -- away (they may be logged out soon); whether the count is complete (my guildmates don't answer

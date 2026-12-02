@@ -20,7 +20,7 @@
 - **Alliance:** who is online with La Taverne in each guild, and what each guild has going on.
 - **Professions:** find who in your guild or the allied guilds can make a recipe, and whisper them.
 - **Recruiting:** say which guilds of the alliance you'd like to join, and be told when one of their recruiters is available.
-- **World map:** your guildmates and allies as dots on the map, moving as they go.
+- **World map:** your guildmates and allies as dots on the map, moving as they go, and zone calls to ask for help where you are.
 - **Auto-invite:** members who type `+1` (or your own keywords) in guild chat get a party invite.
 
 Everything works inside your own guild right away. Linking allied guilds is done once by an officer of each guild.
@@ -100,6 +100,7 @@ For moving a character, often an alt, from one guild of the alliance to another.
 - **Sharing is on**, from the first notice in chat. It never shares from inside a dungeon, raid or battleground. To turn it off: **Options > Map**.
 - Your party and raid show with a gold ring, bigger than the game's own dots. **Flash my group (5 s)** makes them beat so you find them at a glance: the round button in the map's bottom left corner while you're in a group (on OpenMap's map too), or the lynx tab's menu on the game's map.
 - To show or hide your guild's and the allies' dots: the lynx tab on the world map, the minimap button's right-click menu, or **Options > Map**.
+- **Zone call:** ask for help where you are: a hard quest or an elite, under attack (PvP), a campfire with buffs, or a quest partner. Open it from the round button in the map's corner, the minimap button's menu or a key binding. Players in that zone get a chat line; your guild and the allied guilds see an icon on your dot, and a click on it whispers you. A call lasts 3 or 10 minutes, and ends when you leave the zone. To skip the chat lines: **Options > Alerts**.
 
 ### Auto-invite
 
@@ -140,6 +141,7 @@ Window size, the chat window for La Taverne's lines, the minimap button and its 
 - `/taverne autoinvite`: turn auto-invite on or off
 - `/taverne recruit on` / `off`: available to recruit for your guild, or not
 - `/taverne map flash`: make your group's dots beat on the map for 5 seconds
+- `/taverne call` / `call cancel`: make a zone call, or cancel yours
 - `/taverne roster`: the guild roster (rank, level, class, online, days offline, notes, and officer notes for ranks that can see them) and the game's roster history, as text to copy into a spreadsheet
 - `/taverne errors`: the error report, to send along with a bug report
 
@@ -171,7 +173,7 @@ The code is under the MIT license. The names "La Taverne" and "Nation du Québec
 - **Alliance :** qui est en ligne avec La Taverne dans chaque guilde, et ce qui se passe dans chacune.
 - **Métiers :** trouvez qui, dans votre guilde ou les guildes alliées, peut fabriquer une recette, et chuchotez-lui.
 - **Recrutement :** indiquez quelles guildes de l'alliance vous aimeriez rejoindre, et soyez prévenu quand un de leurs recruteurs est disponible.
-- **Carte du monde :** les membres de votre guilde et les alliés en points sur la carte, qui bougent avec eux.
+- **Carte du monde :** les membres de votre guilde et les alliés en points sur la carte, qui bougent avec eux, et des appels de zone pour demander de l'aide là où vous êtes.
 - **Invitation automatique :** les membres qui tapent `+1` (ou vos propres mots-clés) dans le chat de guilde reçoivent une invitation de groupe.
 
 Tout marche tout de suite dans votre guilde. Le lien avec les guildes alliées se fait une fois, par un officier de chaque guilde.
@@ -251,6 +253,7 @@ Pour passer un personnage, souvent un alt, d'une guilde de l'alliance à une aut
 - **Le partage est actif**, à partir du premier avis dans le chat. Il ne partage jamais depuis un donjon, un raid ou un champ de bataille. Pour le désactiver : **Options > Carte**.
 - Votre groupe et votre raid ont un anneau doré, plus gros que les points du jeu. **Faire clignoter mon groupe (5 s)** les fait battre pour les repérer d'un coup d'œil : le bouton rond en bas à gauche de la carte quand vous êtes en groupe (sur la carte d'OpenMap aussi), ou le menu de l'onglet lynx sur la carte du jeu.
 - Pour afficher ou cacher les points de votre guilde et des alliés : l'onglet lynx sur la carte du monde, le menu du clic droit sur le bouton de la minicarte, ou **Options > Carte**.
+- **Appel de zone :** demandez de l'aide là où vous êtes : une quête difficile ou un élite, une attaque (JcJ), un feu de camp avec des buffs, ou un partenaire de quête. Ouvrez-le avec le bouton rond dans le coin de la carte, le menu du bouton de la minicarte ou un raccourci. Les joueurs de cette zone ont une ligne dans le chat ; votre guilde et les guildes alliées voient une icône sur votre point, et un clic dessus vous chuchote. Un appel dure 3 ou 10 minutes, et se termine quand vous quittez la zone. Pour ne pas avoir les lignes dans le chat : **Options > Alertes**.
 
 ### Invitation automatique
 
@@ -291,6 +294,7 @@ Taille de la fenêtre, fenêtre de chat pour les lignes de La Taverne, bouton de
 - `/taverne autoinvite` : activer ou désactiver l'invitation automatique
 - `/taverne recruit on` / `off` : disponible pour recruter pour votre guilde, ou non
 - `/taverne map flash` : faire battre les points de votre groupe sur la carte pendant 5 secondes
+- `/taverne call` / `call cancel` : lancer un appel de zone, ou annuler le vôtre
 - `/taverne roster` : la liste de guilde (rang, niveau, classe, en ligne, jours hors ligne, notes, et notes d'officier pour les rangs qui peuvent les voir) et l'historique de la liste du jeu, en texte à copier dans un tableur
 - `/taverne errors` : le rapport d'erreurs, à joindre à un signalement de bug
 

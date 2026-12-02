@@ -287,6 +287,7 @@ end
 -- via: "ally" for my guild's messages read from the alliance channel (OnAllyMessage), nil
 -- otherwise; handlers get it last (the relay report says which channel a holder is heard on).
 local function Dispatch(scope, msgType, sender, payload, protocol, size, via)
+    if ns.demo then return end -- demo mode (Demo.lua): the window shows made-up data, real messages are dropped
     local list = handlers[scope] and handlers[scope][msgType]
     local isSelf = ns.IsMe(sender)
     -- (Log off: Trace only counts the unusual ones.)
@@ -336,11 +337,15 @@ local function ChannelId(ch)
     return nil
 end
 
+-- Off every chat window. The game's own function, never the chat window's Lua
+-- (ChatFrame_RemoveChannel writes the window's channel lists: run by La Taverne, that taints
+-- the game's handling of channel lines). A window's list may keep the name until the game
+-- rebuilds it: its lines and notices are hidden by HideMine below meanwhile.
 local function HideChannel(name)
-    if not ChatFrame_RemoveChannel then return end
+    if not RemoveChatWindowChannel then return end
     for i = 1, NUM_CHAT_WINDOWS or 10 do
         local frame = _G["ChatFrame" .. i]
-        if frame then ChatFrame_RemoveChannel(frame, name) end
+        if frame and frame.GetID then pcall(RemoveChatWindowChannel, frame:GetID(), name) end
     end
 end
 
@@ -398,6 +403,134 @@ end
 function Comm:LeaveAllChannels()
     for role in pairs(channels) do self:LeaveChannel(role) end
 end
+
+-- A La Taverne channel takes the lowest free number when joined: joined while the game's own
+-- channels are away (a loading screen, an instance, the chat server dropping), it can become /1
+-- and push General further. Once mine are ready, and whenever the game joins a channel, move
+-- La Taverne's after every other channel, one swap at a time (the game's Chat Settings >
+-- Channels does the same when dragging one), keeping the others in their order. Not in a fight
+-- (see ChannelsHeld). At most SWAPS_MAX swaps per session, in case something keeps undoing them.
+-- A channel's messages are addressed by its number when queued (ChatThrottleLib): a swap waits
+-- until nothing is waiting to go (checked every DRAIN_EVERY; after DRAIN_TRIES checks, every
+-- DRAIN_LATER: never while something waits, it would go to the channel taking that number), and
+-- nothing goes out on my channels while the game applies it (moving: queued meanwhile, positions
+-- dropped, a chat line's resend waits).
+local SWAPS_MAX, DRAIN_TRIES, DRAIN_EVERY, DRAIN_LATER = 30, 15, 2, 30
+local swaps, orderPending, drainTries = 0, false, 0
+local moving = false
+
+local function IsMine(name)
+    if ChannelByName(name) then return true end
+    local lower = name:lower()
+    return lower:match("^latavernea%w+$") or lower:match("^latavernet%w+$") or false
+end
+
+-- My channels' lines and notices in the chat windows (a window's list may keep one until the
+-- game rebuilds it: HideChannel): never shown. A chat filter, the game's way for addons.
+local function HideMine(_, _, ...)
+    local base = select(9, ...)
+    if type(base) == "string" and not (issecretvalue and issecretvalue(base)) and IsMine(base) then return true end
+    return false
+end
+local AddFilter = (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter) or ChatFrame_AddMessageEventFilter
+if AddFilter then
+    for _, event in ipairs({ "CHAT_MSG_CHANNEL", "CHAT_MSG_CHANNEL_NOTICE", "CHAT_MSG_CHANNEL_NOTICE_USER" }) do
+        AddFilter(event, HideMine)
+    end
+end
+
+-- The joined channels in number order: { { id, mine }, ... }
+local function JoinedChannels()
+    local out = {}
+    for i = 1, (MAX_WOW_CHAT_CHANNELS or 20) do
+        local ok, id, name = pcall(GetChannelName, i)
+        if ok and type(id) == "number" and id > 0 and type(name) == "string" and name ~= "" then
+            out[#out + 1] = { id = id, mine = IsMine(name), name = name }
+        end
+    end
+    return out
+end
+
+-- Messages already handed to ChatThrottleLib for a channel, by number (any addon's, mine too):
+-- a swap would send them to the channel taking that number. (La Taverne's own queues don't
+-- matter: their channel is looked up when they go.)
+local function ChannelMessagesWaiting()
+    local ctl = _G.ChatThrottleLib
+    if not (ctl and ctl.Prio and ctl.bQueueing) then return false end
+    for _, prio in pairs(ctl.Prio) do
+        for _, ring in ipairs({ prio.Ring, prio.Blocked }) do
+            local start = ring and ring.pos
+            local pipe, n = start, 0
+            while pipe do
+                for _, msg in ipairs(pipe) do
+                    if msg[3] == "CHANNEL" or msg[2] == "CHANNEL" then return true end
+                end
+                pipe, n = pipe.next, n + 1
+                if pipe == start or n > 100 then break end
+            end
+        end
+    end
+    return false
+end
+
+function Comm:KeepChannelsLast()
+    local swap = C_ChatInfo and C_ChatInfo.SwapChatChannelsByChannelIndex
+    if not swap or orderPending or swaps >= SWAPS_MAX then return end
+    if ChannelsHeld() then
+        orderPending = true
+        C_Timer.After(5, function() orderPending = false; Comm:KeepChannelsLast() end)
+        return
+    end
+    local list = JoinedChannels()
+    for k = 1, #list - 1 do
+        local a, b = list[k], list[k + 1]
+        if a.mine and not b.mine then
+            if ChannelMessagesWaiting() then
+                drainTries = drainTries + 1
+                orderPending = true
+                C_Timer.After(drainTries <= DRAIN_TRIES and DRAIN_EVERY or DRAIN_LATER,
+                    function() orderPending = false; Comm:KeepChannelsLast() end)
+                return
+            end
+            drainTries = 0
+            if not pcall(swap, a.id, b.id) then return end
+            moving = true
+            swaps = swaps + 1
+            -- Each channel keeps its chat colour: the colours belong to the numbers, so they
+            -- swap too, once the game shows the swap done. With ChangeChatColor, whose event the
+            -- chat windows apply themselves; never written into ChatTypeInfo here (the game's
+            -- swap does, from its own code: run by La Taverne, it would taint the game's handling
+            -- of these channels' lines).
+            local ta, tb = "CHANNEL" .. a.id, "CHANNEL" .. b.id
+            local ia, ib = ChatTypeInfo and ChatTypeInfo[ta], ChatTypeInfo and ChatTypeInfo[tb]
+            local colours = ChangeChatColor and ia and ib and (ia.r ~= ib.r or ia.g ~= ib.g or ia.b ~= ib.b)
+                and { ia.r, ia.g, ia.b, ib.r, ib.g, ib.b } or nil
+            self:LogNote(format("channel order: %s /%d moved after %s (now /%d)", a.name, a.id, b.name, b.id))
+            -- (the game applies it a moment later: look again then for the next one)
+            orderPending = true
+            C_Timer.After(1, function()
+                orderPending, moving = false, false
+                local ok, now = pcall(GetChannelName, a.name)
+                if colours and ok and now == b.id then
+                    pcall(ChangeChatColor, ta, colours[4], colours[5], colours[6])
+                    pcall(ChangeChatColor, tb, colours[1], colours[2], colours[3])
+                end
+                FlushQueue()
+                Comm:KeepChannelsLast()
+            end)
+            return
+        end
+    end
+    drainTries = 0 -- (all in order)
+end
+
+-- The game joined or changed a channel (General and Trade come back after a loading screen):
+-- check the order a moment later.
+ns.On("CHAT_MSG_CHANNEL_NOTICE", function(notice)
+    if notice == "YOU_JOINED" or notice == "YOU_CHANGED" then
+        C_Timer.After(2, function() if loggedIn then Comm:KeepChannelsLast() end end)
+    end
+end)
 
 -- ChatThrottleLib's queues, for /taverne debug: one line per priority (messages waiting, how
 -- many queues the game's throttle parked, bandwidth left), plus La Taverne's own queues.
@@ -480,6 +613,11 @@ local function Probe(ch)
         ch.probing = false
         return
     end
+    -- (a channel being moved, KeepChannelsLast: its number may change under us; once it's done)
+    if moving then
+        C_Timer.After(1, function() Probe(ch) end)
+        return
+    end
     local id = ChannelId(ch)
     if id then
         local result = ch.role == "watch" or C_ChatInfo.SendAddonMessage(PROBE_PREFIX, "p", "CHANNEL", id)
@@ -492,6 +630,7 @@ local function Probe(ch)
             HideChannel(ch.name)
             FlushQueue()
             Comm:LeaveStrayChannels()
+            Comm:KeepChannelsLast()
             if Comm.onReady then Comm.onReady(ch.role) end
             for _, fn in ipairs(Comm.readyListeners) do fn(ch.role) end
             return
@@ -894,7 +1033,7 @@ end
 local function Route()
     if ns.Guild:IsSandbox() then
         local ch = channels.sandbox
-        if not (ch and ch.ready) then return nil end
+        if not (ch and ch.ready) or moving then return nil end
         local id = ChannelId(ch)
         if not id then
             ch.ready = false
@@ -992,6 +1131,7 @@ end
 -- onSent: called once the game really sent it (SendGuildText).
 function Comm:Send(msgType, payload, priority, noQueue, onSent)
     if ns.reloadPending then return false end -- test mode switched, the reload comes next
+    if ns.demo then return false end -- demo mode: nothing goes out
     payload = payload or {}
     payload.ver = ns.version
     local text = AceSerializer:Serialize(PROTOCOL, msgType, payload)
@@ -1152,7 +1292,9 @@ local function PartDone(arg, didSend, result)
     local wanted = msg.retry == true or (type(msg.retry) == "function" and msg.retry())
     if not didSend and result == CHANNEL_THROTTLE and wanted and not msg.resent then
         msg.resent = true -- once per message, even when several of its parts are refused
-        C_Timer.After(RESEND_DELAY, function()
+        local function Resend()
+            -- (a channel being moved, KeepChannelsLast: once it's done)
+            if moving then C_Timer.After(1, Resend) return end
             if ns.reloadPending or not msg.ch.ready then
                 Comm:LogNote(format("%s not resent: the channel isn't ready", tostring(msg.kind)))
                 return
@@ -1168,7 +1310,8 @@ local function PartDone(arg, didSend, result)
                 if onResend then onResend(msg.kind, Comm.lastSend.parts, Comm.lastSend.bytes) end
             end
             Comm.lastSend = before
-        end)
+        end
+        C_Timer.After(RESEND_DELAY, Resend)
     end
 end
 
@@ -1181,6 +1324,7 @@ end
 -- opts: { kind = message type, retry = send it again if the channel throttle refuses it,
 -- onDone(ok, code) = the sent log's (PartDone) }.
 SendOnChannel = function(ch, text, prio, prefix, opts)
+    if moving then return false end -- (a channel being moved: see KeepChannelsLast)
     local id = ChannelId(ch)
     if not id then
         ch.ready = false
@@ -1235,6 +1379,7 @@ function Comm:SendAlly(msgType, payload, priority, noQueue, prefix, retry)
     -- Watching with a borrowed setup: never a word on the alliance channel (nor queued for later).
     -- (In the alliance now, before the borrowed setup is dropped: mine counts.)
     if ns.Alliance:IsBorrowing() and not ns.Alliance:IsActive() then return false end
+    if ns.demo then return false end
     payload = payload or {}
     payload.g = ns.Guild:GetName()
     payload.ver = ns.version

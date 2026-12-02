@@ -65,6 +65,13 @@ To start the vouching tests from a clean slate (keeps every setting):
 - [ ] Map, in a group (outside instances): the gold ring on the game's map; the round flash
       button in the bottom left corner (only while in a group, clear of OpenMap's own controls
       on its map), the dots beat for 5 s; the lynx tab's menu Flash item and `/taverne map flash`.
+- [ ] Zone call, alone: the round button left of Flash my group on the map (Flash my group
+      moved right), the lynx tab's menu, the minimap menu, the key binding and `/taverne call`
+      open the window (Esc closes it); the four calls with their length; Start: a chat line, my icon on my
+      place on the map, its tooltip ("just now", ends in N min), a click on it opens the window.
+      A second call within 30 s: "Wait N s". Cancel; leave the zone (call ends with a line); in a
+      dungeon the buttons are greyed. `/reload` with a call on: still on.
+      Post an activity: the create form on Activity.
 - [ ] Map in a fight: open the world map during a fight with dots on it (guild, allies, group):
       `/taverne errors` shows no new ADDON_ACTION_BLOCKED (SetPassThroughButtons).
 
@@ -92,6 +99,11 @@ passed: see "Done").
       La Taverne talk: the lines said meanwhile reach the allied PC late, not lost.
 - [ ] Guild relay in a fight outdoors: lines still go out at once (the relay page says sending
       "ok"). The relay's game killed while someone talks: the other candidate sends the owed lines (~13 s after a line is owed).
+- [ ] Zone calls, two PCs: B in the same zone gets one chat line (with the new groups sound if
+      on) with [Map], which opens the map on the zone; A's icon over A's dot, tooltip with the
+      call and how long ago, a click whispers A. B in another zone: no line, the icon on the map.
+      A cancels: gone on B within seconds; A logs out: gone within ~2 min. Options, Alerts unticked
+      on B: no line. An allied guild's PC sees it too. A PC on 1.5.0: nothing, no error.
 - [ ] Relayed line mark: a relayed line shows a grey lynx instead of the gold one (full game
       restart first: new file `media/lynx_icon_grey.tga`), and once the line "Allied lines
       marked ... can't see your answers".

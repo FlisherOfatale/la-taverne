@@ -190,11 +190,12 @@ local function EnsureListener()
     end)
 end
 
+-- (the game's function, not the chat window's Lua: see Comm.lua's HideChannel)
 local function HideChannel(name)
-    if not ChatFrame_RemoveChannel then return false end
+    if not RemoveChatWindowChannel then return false end
     for i = 1, NUM_CHAT_WINDOWS or 10 do
         local frame = _G["ChatFrame" .. i]
-        if frame then ChatFrame_RemoveChannel(frame, name) end
+        if frame and frame.GetID then pcall(RemoveChatWindowChannel, frame:GetID(), name) end
     end
     return true
 end

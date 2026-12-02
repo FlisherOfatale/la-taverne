@@ -303,11 +303,13 @@ local function HoverScripts(pin)
     end
 end
 
-local function Lift(pin)
+-- above: levels over the dots (zone calls, Calls.lua: 1, so a call shows over its player's dot).
+local function Lift(pin, above)
     HoverScripts(pin)
     if not pin or not OpenMapStitched() or InCombatLockdown() or not OpenMapAPI.ArtTopLevel then return end
     local ok, top = pcall(OpenMapAPI.ArtTopLevel)
-    if ok and type(top) == "number" and pin:GetFrameLevel() <= top then pin:SetFrameLevel(top + 2) end
+    local level = ok and type(top) == "number" and top + 2 + (above or 0)
+    if level and pin:GetFrameLevel() < level then pin:SetFrameLevel(level) end
 end
 
 -- A relayed dot: who passed it on, with "(not checked yet)" / "(disputed)" when nobody vouches
@@ -596,6 +598,18 @@ local function MapShown()
     return registered and WorldMapFrame and WorldMapFrame:IsShown()
 end
 
+-- For the zone calls' pins (Calls.lua): placed and lifted as the dots are.
+AllyMap.PinPosition, AllyMap.Lift = PinPosition, Lift
+
+-- Where a player's dot is, while it's fresh: m, x, y, class; nil otherwise (Calls.lua: a call
+-- shows over its player's dot, which moves more often than the call is sent).
+function AllyMap:Where(name)
+    local key = type(name) == "string" and ns.NameKey(name)
+    local e = key and live[key]
+    if not e or GetTime() - e.at > (e.lease or GONE_AFTER) then return nil end
+    return e.m, e.x, e.y, e.c
+end
+
 local function Refresh()
     if MapShown() then provider:RefreshAllData() end
 end
@@ -854,6 +868,17 @@ function AllyMap:ZoneOf(name)
     return nil
 end
 
+-- Demo mode (Demo.lua): these made-up dots instead of everyone's, for the session (nothing real
+-- comes in meanwhile: Comm drops it).
+function AllyMap:DemoDots(list)
+    wipe(live)
+    for _, e in ipairs(list) do
+        e.at, e.lease = GetTime(), math.huge
+        live[e.key] = e
+    end
+    Refresh()
+end
+
 function AllyMap:Count()
     local n = 0
     for _ in pairs(live) do n = n + 1 end
@@ -905,6 +930,10 @@ local function ButtonMenu(owner)
             if not ok and why then ns.Print(why) end
         end)
         if not IsInGroup() then flashItem:SetEnabled(false) end
+        if ns.Calls and ns.Guild:InGuild() then
+            root:CreateButton(ns.Calls:Mine() and ("|cff20ff20" .. L["Zone call"] .. "|r") or L["Zone call..."],
+                function() ns.Calls:OpenForm() end)
+        end
         root:CreateDivider()
         root:CreateButton(L["Options"], function() ns.UI:ShowSection("options") ns.UI:Open() end)
     end)
@@ -1014,7 +1043,15 @@ local flashButton
 local FLASH_BUTTON = 31
 
 function AllyMap:UpdateFlashButton()
-    if flashButton then flashButton:SetShown(IsInGroup() and true or false) end
+    if not flashButton then return end
+    flashButton:SetShown(IsInGroup() and true or false)
+    -- (right of the zone call button, Calls.lua, while it shows: in a guild; else in the corner)
+    local sc = WorldMapFrame and WorldMapFrame.ScrollContainer
+    if sc then
+        flashButton:ClearAllPoints()
+        flashButton:SetPoint("BOTTOMLEFT", sc, "BOTTOMLEFT",
+            (ns.Calls and ns.Guild:InGuild()) and (10 + FLASH_BUTTON + 4) or 10, 10)
+    end
 end
 
 local function MakeFlashButton()
@@ -1024,7 +1061,7 @@ local function MakeFlashButton()
     -- (the round button of the minimap's, as LibDBIcon draws it: 31 across, its ring at the top left)
     local b = CreateFrame("Button", nil, map)
     b:SetSize(FLASH_BUTTON, FLASH_BUTTON)
-    b:SetPoint("BOTTOMLEFT", sc, "BOTTOMLEFT", 10, 10)
+    b:SetPoint("BOTTOMLEFT", sc, "BOTTOMLEFT", 10, 10) -- (moved right of the zone call button: UpdateFlashButton)
     b:SetFrameLevel(math.min(sc:GetFrameLevel() + 9300, 9950)) -- (over the map and its pins)
     b.background = b:CreateTexture(nil, "BACKGROUND")
     b.background:SetSize(24, 24)

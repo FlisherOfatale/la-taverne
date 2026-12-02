@@ -67,6 +67,12 @@ function Guild:IsSandbox()
     return ns.db and ns.db.dev.sandbox
 end
 
+-- Test mode as the window shows it (its badge, Debug tab, test guild lines): hidden in demo mode
+-- (Demo.lua), for screenshots. Everything else, where messages go first, keeps IsSandbox.
+function Guild:ShowsSandbox()
+    return self:IsSandbox() and not ns.demo
+end
+
 function Guild:InGuild()
     if self:IsSandbox() then return true end
     return IsInGuild()

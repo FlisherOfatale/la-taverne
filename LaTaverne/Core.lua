@@ -766,6 +766,7 @@ SlashCmdList.LATAVERNE = function(msg)
         if ns.db and ns.db.dev and ns.db.dev.sandbox then
             ns.Print("Test mode:")
             ns.Print("/taverne dev - test mode (sandbox) status and settings")
+            ns.Print("/taverne demo - example players and groups, for screenshots (nothing is sent; /reload to leave)")
             ns.Print("/taverne g <text> - fake guild chat")
             ns.Print("/taverne ally - allied guilds: what was read from the guild info")
             ns.Print("/taverne map - positions on the map: what's shared and shown")

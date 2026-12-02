@@ -157,7 +157,7 @@ end
 
 local function GuildLine()
     local name = ns.Guild:GetName() or "?"
-    if ns.Guild:IsSandbox() then
+    if ns.Guild:ShowsSandbox() then
         return "|cffff9900" .. format(L["Test guild: %s"], name) .. "|r"
     end
     return format(L["Guild: %s"], name)
@@ -4221,10 +4221,10 @@ local function BuildOfficerPanel()
                 -- Test mode: the same steps, in the test guild window.
                 hint = L["The game doesn't let addons write the Guild Info: you paste it yourself. This text is your whole Guild Info, with La Taverne's lines updated and the rest unchanged."]
                     .. "\n\n" .. "1. " .. L["Copy it: Ctrl+C (it's already selected)."]
-                    .. "\n" .. "2. " .. (ns.Guild:IsSandbox() and L["Open the test guild window (button above La Taverne's window)."]
+                    .. "\n" .. "2. " .. (ns.Guild:ShowsSandbox() and L["Open the test guild window (button above La Taverne's window)."]
                         or L["Open the guild window, then the Guild Info."])
                     .. "\n" .. "3. |cffff9900" .. L["Replace everything: Ctrl+A to select all, then Ctrl+V. Don't add it at the end."] .. "|r"
-                    .. "\n" .. "4. " .. (ns.Guild:IsSandbox() and L["Click Save there."] or L["Accept."])
+                    .. "\n" .. "4. " .. (ns.Guild:ShowsSandbox() and L["Click Save there."] or L["Accept."])
                     .. "\n\n" .. L["La Taverne sees it within a few seconds, and this page shows it saved."],
                 text = paste,
                 selectAll = true,
@@ -4357,7 +4357,7 @@ local function BuildOfficerPanel()
             previewLabel:SetText(L["La Taverne's lines in the Guild Info now:"])
         end
 
-        if ns.Guild:IsSandbox() then
+        if ns.Guild:ShowsSandbox() then
             countText:SetText("")
         else
             local total = #ns.Alliance.ReplaceLines(GetGuildInfoText and GetGuildInfoText() or "", lines)
@@ -5134,6 +5134,14 @@ local function BuildOptionsPanel()
     announces:SetPoint("TOPLEFT", 12, rowY + 2)
     WithTooltip(announces, { L["Show group announcements from leaders"],
         L["A chat line when a group leader clicks Announce in chat, with a link to the group. Not affected by the new groups setting above."] })
+    -- Zone calls (Calls.lua): a chat line for the ones made in my zone.
+    rowY = Row()
+    local zoneCalls = NewCheckbox(c, L["Zone calls in my zone"], function(self)
+        ns.db.zoneCalls = self:GetChecked() and true or false
+    end)
+    zoneCalls:SetPoint("TOPLEFT", 12, rowY + 2)
+    WithTooltip(zoneCalls, { L["Zone calls in my zone"],
+        L["A chat line when a guild member or an ally calls for help in the zone you're in (hard quest, under attack, campfire, quest partner), with the new groups sound if it's on. The calls always show on the map."] })
     rowY = Row()
     local requestSound = NewCheckbox(c, L["A sound when someone asks to join my group"], function(self)
         ns.db.requestSound = self:GetChecked() and true or false
@@ -5333,6 +5341,7 @@ local function BuildOptionsPanel()
         lynxCheck:SetChecked(ns.db.lynx ~= false)
         alertSound:SetChecked(ns.db.alertSound == true)
         announces:SetChecked(ns.db.showAnnounces ~= false)
+        zoneCalls:SetChecked(ns.db.zoneCalls ~= false)
         inviteCard:SetChecked(ns.db.inviteCard ~= false)
         inviteSound:SetChecked(ns.db.inviteSound ~= false)
         requestSound:SetChecked(ns.db.requestSound ~= false)
@@ -5472,10 +5481,11 @@ local GUILDLESS_PAGES = { recruiting = true, options = true }
 local function PageAllowed(page)
     if not ns.Guild:InGuild() and not GUILDLESS_PAGES[page] then return false end
     if page == "officers" then return ns.Guild:IsOfficer() and true or false end
-    if page == "debug" then return ns.Guild:IsSandbox() and true or false end
+    if page == "debug" then return ns.Guild:ShowsSandbox() and true or false end
     if page == "autoinvite" or page == "autoinviteSettings" then return ns.Invites:IsAllowed() end
     -- Advanced mode with an alliance (the relay is for the allied guilds), or opened by
     -- /taverne relay (until another page is shown).
+    if page == "relay" and ns.demo then return false end -- (a diagnostic page: not in demo mode)
     if page == "relay" then return ((ns.db.advanced and ns.Alliance:IsActive()) or UI.relayAsked) and true or false end
     -- Recruiting: between the guilds of an alliance, or looking from outside it (Recruit.lua).
     if page == "recruiting" then return ns.Recruit:IsAvailable() and true or false end
@@ -5655,7 +5665,7 @@ local function LayoutSideTabs()
         local section = b.section
         local shown
         if section.action then
-            shown = (not section.sandboxOnly or ns.Guild:IsSandbox()) and true or false
+            shown = (not section.sandboxOnly or ns.Guild:ShowsSandbox()) and true or false
         else
             shown = #VisiblePages(section) > 0
         end
@@ -5851,7 +5861,7 @@ function UI:Refresh()
         return
     end
     LayoutSideTabs()
-    frame.TestBadge:SetShown(ns.Guild:IsSandbox() and true or false)
+    frame.TestBadge:SetShown(ns.Guild:ShowsSandbox() and true or false)
     local panel = panels[currentPage]
     if panel then panel:Refresh() end
     -- Looking at Browse: the invitations on top won't pull me there again.
@@ -6035,7 +6045,7 @@ function UI:OnLogin()
     ns.On("GROUP_ROSTER_UPDATE", function() UI:Refresh() end)
     -- Keep "3 min ago" texts current while the window is open.
     C_Timer.NewTicker(30, function() UI:Refresh() end)
-    -- Our chat links: |Haddon:LaTaverne:group:<id>|h. Recent UIs hand "addon" links to
+    -- Our chat links: |Haddon:LaTaverne:group:<id>|h (also call:<name key>, a zone call's [Map]). Recent UIs hand "addon" links to
     -- EventRegistry, others only to SetItemRef: listen to both, and handle a click only once
     -- (the same link again within half a second is that same click).
     local lastLink, lastTime
@@ -6049,6 +6059,8 @@ function UI:OnLogin()
             UI:ShowGroup(data)
         elseif kind == "autoinvite" then
             UI:ShowAutoInvite()
+        elseif kind == "call" then
+            if ns.Calls then ns.Calls:ShowOnMap(data) end
         elseif kind == "avail" then
             local ok, err = ns.Players:Start()
             if not ok and err then ns.Print(err) end

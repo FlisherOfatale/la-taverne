@@ -2,9 +2,9 @@
 --
 -- Sending (author relay): what I type in guild chat goes to my guild as usual, and my addon
 -- also sends it to the allied guilds on the alliance channel. Nobody relays for anybody else.
--- Showing: allied lines are fed to the chat windows that show guild chat, through the chat
--- window's own guild message handler (same color, timestamps, clickable name), with the
--- allied guild's tag in front of the name. They also go in the guild window's chat.
+-- Showing: allied lines go to the chat windows that show guild chat, written as guild lines
+-- (same color, timestamps, clickable name; see ShowInFrame), with the allied guild's tag in
+-- front of the name. They also go in the guild window's chat.
 --
 -- Sandbox: the real guild chat is never read nor relayed. "/taverne g <text>" stands in for
 -- typing in guild chat: it goes to the fake guild (test channel) and to the allied guilds.
@@ -125,16 +125,7 @@ local function ClassColored(name, class)
     return name
 end
 
--- Our own line, for when the chat window's handler can't be used.
-local function FallbackLine(author, class, text, tagText)
-    local link = "|Hplayer:" .. author .. "|h[" .. ClassColored(author, class) .. "]|h"
-    local head = CHAT_GUILD_GET and CHAT_GUILD_GET:format(link) or ("[" .. GUILD .. "] " .. link .. ": ")
-    local p = head:find("|Hplayer:", 1, true)
-    if p and tagText ~= "" then head = head:sub(1, p - 1) .. tagText .. head:sub(p) end
-    return head .. text
-end
-
-AllyChat.stats = { handler = 0, fallback = 0, tagged = 0, relayed = 0, copies = 0, refused = 0 }
+AllyChat.stats = { own = 0, elvui = 0, filtered = 0, tagged = 0, relayed = 0, copies = 0, refused = 0 }
 
 -- Chattynator doesn't read the chat windows: its own hidden frame listens to the chat events
 -- and formats each line with the player's settings (short channel names, level...), and it
@@ -154,52 +145,134 @@ local function ChattynatorMonitor()
     return nil
 end
 
--- Show one guild line in one chat window, through the window's own handler when possible.
--- viaEvent: hand it over as a chat event (Chattynator's frame) instead of the window's handler.
-local function ShowInFrame(frame, author, class, guid, text, tagText, viaEvent)
-    if type(frame.MessageEventHandler) == "function" then
-        -- Put the tag in front of the name while the handler writes the line.
-        local had = rawget(frame, "AddMessage")
-        local orig = frame.AddMessage
-        local tagged, called = false, false
-        frame.AddMessage = function(self, line, ...)
-            called = true
-            if not tagged and tagText ~= "" and type(line) == "string" and not IsSecret(line) then
-                local p = line:find("|Hplayer:", 1, true)
-                if p then
-                    line = line:sub(1, p - 1) .. tagText .. line:sub(p)
-                    tagged = true
-                end
+-- Never through the game's own chat code (a chat window's MessageEventHandler or OnEvent): run
+-- by La Taverne, it writes the game's chat history (HistoryKeeper.lua) as La Taverne's, and from
+-- then on the game's handler stops on every line whose sender is secret (boss fights, Mythic+,
+-- PvP: "attempt to perform string conversion on a secret string value (execution tainted by
+-- 'LaTaverne')"). Nor written into a chat window's fields. So: our own line, in the game's guild
+-- format, with AddMessage (built for addons); chat addons that copy the windows' lines
+-- (EllesmereUI) restyle it as theirs. Chattynator and ElvUI take the line through their own
+-- handler instead (their code and their own history, not the game's).
+
+-- The game's guild line: "[Guild] [Name]: text", with the timestamp when that setting is on.
+local function TimeStampNow()
+    local fmt
+    if ChatFrameUtil and ChatFrameUtil.GetTimestampFormat then
+        fmt = ChatFrameUtil.GetTimestampFormat()
+    else
+        fmt = (GetChatTimestampFormat and GetChatTimestampFormat()) or CHAT_TIMESTAMP_FORMAT
+    end
+    if type(fmt) ~= "string" or fmt == "" then return "" end
+    local better = (TimeUtil and TimeUtil.BetterDate) or BetterDate
+    local ok, text = pcall(better or date, fmt, time())
+    return ok and type(text) == "string" and text or ""
+end
+
+local function GuildLine(author, class, text, tagText)
+    local info = ChatTypeInfo and ChatTypeInfo.GUILD
+    local byClass = true
+    if ChatFrameUtil and ChatFrameUtil.ShouldColorChatByClass then
+        local ok, yes = pcall(ChatFrameUtil.ShouldColorChatByClass, info)
+        if ok then byClass = yes and true or false end
+    end
+    local shown = byClass and ClassColored(author, class) or author
+    local link = "|Hplayer:" .. author .. "|h[" .. shown .. "]|h"
+    local head = CHAT_GUILD_GET and CHAT_GUILD_GET:format(link) or ("[" .. GUILD .. "] " .. link .. ": ")
+    local p = head:find("|Hplayer:", 1, true)
+    if p and tagText ~= "" then head = head:sub(1, p - 1) .. tagText .. head:sub(p) end
+    if C_ChatInfo and C_ChatInfo.ReplaceIconAndGroupExpressions then
+        local ok, out = pcall(C_ChatInfo.ReplaceIconAndGroupExpressions, text, false, true)
+        if ok and type(out) == "string" then text = out end
+    end
+    return TimeStampNow() .. head .. text
+end
+
+-- Other addons' chat filters (spam filters, links, highlights) see the line as a guild line
+-- first: discarded (nil) or changed, as for a real one. The game's own way to run them, built
+-- for addons (ChatFrameFilters.lua: each runs apart, nothing of the game's is written).
+-- lineID: one of ours per line, the same in every window as the game's (some filters remember a
+-- line's verdict by it), negative (never a real line's).
+local function Filtered(frame, author, guid, text, lineID)
+    local process = ChatFrameUtil and ChatFrameUtil.ProcessMessageEventFilters
+    if not process then return text end
+    local ok, discard, out = pcall(process, frame, "CHAT_MSG_GUILD", text, author, "", "", author, "", 0, 0, "",
+        0, lineID, guid or "", 0, false, false, false, false)
+    if not ok then return text end
+    if discard then return nil end
+    return (type(out) == "string" and not IsSecret(out)) and out or text
+end
+
+-- ElvUI's chat module, when it took this window over (its AddMessage in place of the game's).
+local function ElvChat(frame)
+    local E = _G.ElvUI and _G.ElvUI[1]
+    if not (E and type(E.GetModule) == "function") then return nil end
+    local ok, CH = pcall(E.GetModule, E, "Chat", true)
+    if not (ok and type(CH) == "table" and type(CH.ChatFrame_MessageEventHandler) == "function") then return nil end
+    if CH.AddMessage == nil or rawget(frame, "AddMessage") ~= CH.AddMessage then return nil end
+    return CH
+end
+
+-- A chat addon's own handler (Chattynator's frame, an ElvUI window), as a guild message event,
+-- with the tag put in front of the name while it writes the line (on its frame, not the game's).
+-- Returns whether it wrote a line.
+local function HandOver(frame, call, author, guid, text, tagText)
+    local had = rawget(frame, "AddMessage")
+    local orig = frame.AddMessage
+    local tagged, called = false, false
+    frame.AddMessage = function(self, line, ...)
+        called = true
+        if not tagged and tagText ~= "" and type(line) == "string" and not IsSecret(line) then
+            local p = line:find("|Hplayer:", 1, true)
+            if p then
+                line = line:sub(1, p - 1) .. tagText .. line:sub(p)
+                tagged = true
             end
-            return orig(self, line, ...)
         end
-        local handler = viaEvent and frame.OnEvent or frame.MessageEventHandler
-        -- The 18th value (game 12.1.0 and later): about a line from the guild's linked Discord.
-        -- The game's handler reads it for every guild line; an in-game line says it's not one.
-        -- userID must be the number 0: anything else (even "") makes the game take the line for a
-        -- Discord one, with a Discord link in place of the player link (so no tag, no whisper).
-        local discordInfo = {
-            userID = 0, globalName = author, type = 0, lastOnlineGUID = guid or "", lastOnlineName = author,
-            hasAttachment = false, hasPoll = false, hasEmbed = false, hasSticker = false, hasEmoji = false,
-            hasError = false, hasForwardedMessage = false, forwardedMessage = "", fromDiscord = false,
-        }
-        local ok, err = pcall(handler, frame, "CHAT_MSG_GUILD",
-            text, author, "", "", author, "", 0, 0, "", 0, 0, guid or "", 0, false, false, false, false, discordInfo)
-        rawset(frame, "AddMessage", had)
-        if not ok then AllyChat.stats.lastError = tostring(err) end
-        -- Once the line is written, an error after that must not write it a second time.
-        -- If the handler wrote nothing (it skipped the line), write our own.
-        if called then
-            AllyChat.stats.handler = AllyChat.stats.handler + 1
-            if tagged then AllyChat.stats.tagged = AllyChat.stats.tagged + 1 end
+        return orig(self, line, ...)
+    end
+    -- The 18th value (game 12.1.0 and later): about a line from the guild's linked Discord. An
+    -- in-game line says it's not one; userID must be the number 0 (anything else, even "",
+    -- makes it a Discord line: a Discord link in place of the player link, so no tag).
+    local discordInfo = {
+        userID = 0, globalName = author, type = 0, lastOnlineGUID = guid or "", lastOnlineName = author,
+        hasAttachment = false, hasPoll = false, hasEmbed = false, hasSticker = false, hasEmoji = false,
+        hasError = false, hasForwardedMessage = false, forwardedMessage = "", fromDiscord = false,
+    }
+    local ok, err = pcall(call, "CHAT_MSG_GUILD",
+        text, author, "", "", author, "", 0, 0, "", 0, 0, guid or "", 0, false, false, false, false, discordInfo)
+    rawset(frame, "AddMessage", had)
+    if not ok then AllyChat.stats.lastError = tostring(err) end
+    if called and tagged then AllyChat.stats.tagged = AllyChat.stats.tagged + 1 end
+    return called
+end
+
+-- Show one guild line in one chat window. viaEvent: Chattynator's frame.
+local function ShowInFrame(frame, author, class, guid, text, tagText, viaEvent, lineID)
+    -- (once a handler wrote it, an error after that must not write it a second time)
+    if viaEvent then
+        if HandOver(frame, function(...) return frame:OnEvent(...) end, author, guid, text, tagText) then return end
+    else
+        local CH = ElvChat(frame)
+        if CH and HandOver(frame, function(...) return CH:ChatFrame_MessageEventHandler(frame, ...) end,
+            author, guid, text, tagText) then
+            AllyChat.stats.elvui = AllyChat.stats.elvui + 1
             return
         end
     end
+    local shown = Filtered(frame, author, guid, text, lineID)
+    if not shown then
+        AllyChat.stats.filtered = AllyChat.stats.filtered + 1
+        return
+    end
     local info = ChatTypeInfo and ChatTypeInfo.GUILD
-    frame:AddMessage(FallbackLine(author, class, text, tagText), info and info.r or 0.25, info and info.g or 1, info and info.b or 0.25)
-    AllyChat.stats.fallback = AllyChat.stats.fallback + 1
+    -- (the guild type's id: a guild colour change recolours it; the event: chat addons take it
+    -- for a player's line, not an addon's print)
+    frame:AddMessage(GuildLine(author, class, shown, tagText), info and info.r or 0.25, info and info.g or 1,
+        info and info.b or 0.25, info and info.id, nil, nil, "CHAT_MSG_GUILD")
+    AllyChat.stats.own = AllyChat.stats.own + 1
 end
 
+local lineSerial = 0
 local function ShowInChat(author, class, guid, text, tag, relayed)
     local tagText = TagText(tag, relayed)
     local monitor = ChattynatorMonitor()
@@ -208,8 +281,9 @@ local function ShowInChat(author, class, guid, text, tag, relayed)
         ShowInFrame(monitor, author, class, guid, text, tagText, true)
         return
     end
+    lineSerial = lineSerial + 1
     for _, frame in ipairs(GuildFrames()) do
-        ShowInFrame(frame, author, class, guid, text, tagText)
+        ShowInFrame(frame, author, class, guid, text, tagText, false, -lineSerial)
     end
 end
 
@@ -392,16 +466,49 @@ local function SafeText(text)
 end
 AllyChat.SafeText = SafeText
 
+-- The longest allied line shown, in bytes. A guild line is 255 letters as typed, but each link
+-- in it is much longer than its name (|cffffd000|Henchant:1244647|h[Alchemy: ...]|h|r: about 40
+-- bytes more), so a line of a few links passes 255 bytes whole. Longer than any real line.
+local TEXT_MAX = 2000
+
+-- Cut to TEXT_MAX, without leaving half a letter (UTF-8) or half a link at the end (SafeText
+-- would show a half link's codes as text).
+local function Cut(text)
+    text = text:sub(1, TEXT_MAX)
+    -- (the last letter: kept when whole, its bytes all there)
+    for i = #text, math.max(1, #text - 3), -1 do
+        local b = text:byte(i)
+        if b < 128 then break end
+        if b >= 192 then
+            local need = (b >= 240 and 4) or (b >= 224 and 3) or 2
+            if #text - i + 1 < need then text = text:sub(1, i - 1) end
+            break
+        end
+    end
+    local last, from = nil, 1
+    while true do
+        local at = text:find("|H", from, true)
+        if not at then break end
+        last, from = at, at + 2
+    end
+    -- (a whole link: its data, then its name up to the closing |h; the name may hold codes,
+    -- such as a crafted item's quality icon)
+    if last and not text:find("^|H[^|]*|h.-|h", last) then
+        local before = text:sub(1, last - 1)
+        text = before:gsub("|c%x%x%x%x%x%x%x%x$", ""):gsub("|cn[^:|]*:$", "")
+    end
+    -- (and no half code: a colour, a texture, an atlas)
+    text = text:gsub("|c%x*$", ""):gsub("|cn[^|]*$", ""):gsub("|T[^|]*$", ""):gsub("|A[^|]*$", "")
+    return (text:gsub("|$", ""))
+end
+
 local function Receive(author, payload, tag, relayed)
     local text = payload.m
     if type(text) ~= "string" or text == "" or IsSecret(text) then return end
     -- On my ignore list: the game hides their real chat on its side, but these lines don't go
     -- through it. Not shown, not logged, not read by auto-invite.
     if ns.IsIgnored(author) then return end
-    if #text > 255 then
-        -- Cut, without leaving half a letter (UTF-8) at the end.
-        text = text:sub(1, 255):gsub("[\192-\255][\128-\191]*$", "")
-    end
+    if #text > TEXT_MAX then text = Cut(text) end
     local shown = SafeText(text)
     -- Held on the way (the sender was in a fight, where the game holds addon messages): say
     -- when it was typed. t: when they typed it (server time, same clock for everyone).

@@ -79,6 +79,10 @@ local function QuickMenu(owner)
                 root:CreateCheckbox(L["Map: allied guilds"], function() return ns.db.allyMap.showAllies end,
                     function() ns.AllyMap:SetShow("ally", not ns.db.allyMap.showAllies) end)
             end
+            -- A zone call (Calls.lua): its window; in green while mine is on.
+            if ns.Calls then
+                root:CreateButton(ns.Calls:Mine() and On(L["Zone call"]) or L["Zone call..."], function() ns.Calls:OpenForm() end)
+            end
             Divider(root)
         end
         -- Professions: its page (its settings are there).
@@ -186,7 +190,7 @@ local launcher = LibStub("LibDataBroker-1.1"):NewDataObject(ADDON, {
             end
             if ns.Relay:IsHolding("chat") then tooltip:AddLine(ns.Relay:MyStateText()) end
         end
-        if ns.Guild:IsSandbox() then
+        if ns.Guild:ShowsSandbox() then
             tooltip:AddLine(format(L["Test guild: %s"], ns.Guild:GetName() or "?"), 1, 0.6, 0)
         end
         tooltip:AddLine(L["Click to open or close. Right-click: quick menu."], 0.6, 0.6, 0.6)

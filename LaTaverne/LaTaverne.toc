@@ -29,6 +29,7 @@ Alliance.lua
 Vouch.lua
 AllyChat.lua
 AllyMap.lua
+Calls.lua
 Recipes.lua
 Relay.lua
 
@@ -36,6 +37,7 @@ Invites.lua
 Players.lua
 Recruit.lua
 Lynx.lua
+Demo.lua
 
 UI.lua
 RelayPage.lua
