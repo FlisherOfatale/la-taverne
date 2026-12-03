@@ -60,7 +60,7 @@ Everything works inside your own guild right away. Linking allied guilds is done
 - Allied lines start with the lynx and the guild's tag (each can be turned off, so allied lines can look like your guild's).
 - Item, spell and quest links stay real links. A line that arrives late says when it was typed.
 - Players on your ignore list stay hidden in the shared chat too.
-- Allied players are checked: their own guild confirms they belong to it. A player who isn't confirmed yet is marked, and an impostor's messages are dropped.
+- Allied players are checked: their own guild confirms they belong to it. A player who isn't confirmed yet is marked, and an impostor's messages are dropped. On the **Alliance** page, right-click a player for **Check with /who**: the game itself says which guild they're in.
 
 ### Guild relay (members without La Taverne)
 
@@ -214,7 +214,7 @@ Tout marche tout de suite dans votre guilde. Le lien avec les guildes alliées s
 - Les lignes des alliés commencent par le lynx et le tag de leur guilde (chacun peut être retiré, pour que les lignes alliées ressemblent à celles de votre guilde).
 - Les liens d'objets, de sorts et de quêtes restent de vrais liens. Une ligne qui arrive en retard indique quand elle a été écrite.
 - Les joueurs de votre liste d'ignorés restent cachés dans le chat partagé aussi.
-- Les joueurs alliés sont vérifiés : leur propre guilde confirme qu'ils en font partie. Un joueur pas encore confirmé est signalé, et les messages d'un imposteur sont ignorés.
+- Les joueurs alliés sont vérifiés : leur propre guilde confirme qu'ils en font partie. Un joueur pas encore confirmé est signalé, et les messages d'un imposteur sont ignorés. Sur la page **Alliance**, faites un clic droit sur un joueur pour **Vérifier avec /who** : le jeu lui-même dit dans quelle guilde il est.
 
 ### Relais de guilde (membres sans La Taverne)
 
