@@ -24,7 +24,9 @@ local CHECK = 5         -- seconds between looks at my call (time up, zone left)
 -- A call not heard again for this long is gone (its player went offline). Well over RESEND: a
 -- resend can be late (a send queue, the game holding addon messages in an instance fight).
 local GRACE = 200
-local ICON = 22         -- the map icon's size
+local RING = 32         -- the ring around the player's dot on the map (wider than a group member's)
+local ICON = 16         -- the call's icon, a badge on the ring
+local BADGE_AT = 11     -- the badge's centre, right and up from the dot's
 local PIN = "LaTaverneZoneCallPin"
 
 -- The calls: key (sent), text, seconds it lasts, its icon, its ring colour on the map.
@@ -331,24 +333,32 @@ function PinMixin:OnLoad()
     if self.icon then return end
     if self.UseFrameLevelType then self:UseFrameLevelType("PIN_FRAME_LEVEL_GOSSIP") end -- (over the dots)
     if self.SetScalingLimits then self:SetScalingLimits(1, 1.0, 1.2) end
-    self:SetSize(ICON, ICON)
+    -- A hollow ring around the player's dot (the dot, or an icon over it, stays seen in the
+    -- middle) and the call's icon as a badge on its top right corner.
+    self:SetSize(RING, RING)
     self.ring = self:CreateTexture(nil, "BORDER")
     self.ring:SetPoint("CENTER")
-    self.ring:SetSize(ICON, ICON)
+    self.ring:SetSize(RING, RING)
+    self.ring:SetTexture("Interface\\AddOns\\LaTaverne\\media\\call_ring")
+    self.badge = self:CreateTexture(nil, "ARTWORK", nil, -2)
+    self.badge:SetPoint("CENTER", BADGE_AT, BADGE_AT)
+    self.badge:SetSize(ICON, ICON)
     local atlas = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("WhiteCircle-RaidBlips")
-    if atlas then self.ring:SetAtlas("WhiteCircle-RaidBlips") else self.ring:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask") end
+    if atlas then self.badge:SetAtlas("WhiteCircle-RaidBlips") else self.badge:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask") end
     self.back = self:CreateTexture(nil, "ARTWORK", nil, -1)
-    self.back:SetPoint("CENTER")
-    self.back:SetSize(ICON - 4, ICON - 4)
+    self.back:SetPoint("CENTER", self.badge)
+    self.back:SetSize(ICON - 3, ICON - 3)
     self.back:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
     self.back:SetVertexColor(0, 0, 0, 0.85)
     self.icon = self:CreateTexture(nil, "ARTWORK")
-    self.icon:SetPoint("CENTER")
-    self.icon:SetSize(ICON - 6, ICON - 6)
+    self.icon:SetPoint("CENTER", self.badge)
+    self.icon:SetSize(ICON - 4, ICON - 4)
     local mask = self:CreateMaskTexture()
     mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
     mask:SetAllPoints(self.icon)
     self.icon:AddMaskTexture(mask)
+    local out = BADGE_AT + ICON / 2 - RING / 2 -- (the badge sticks out of the ring: hovered too)
+    self:SetHitRectInsets(0, -out, -out, 0)
     self:EnableMouse(true) -- (a click whispers: OnMouseClickAction)
 end
 
@@ -379,6 +389,7 @@ function PinMixin:Set(entry)
     local k = byKey[entry.kind]
     self.icon:SetTexture(k.icon)
     self.ring:SetVertexColor(k.color[1], k.color[2], k.color[3])
+    self.badge:SetVertexColor(k.color[1], k.color[2], k.color[3])
 end
 
 function PinMixin:OnReleased()
